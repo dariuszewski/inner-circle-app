@@ -1,7 +1,10 @@
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditIcon from '@mui/icons-material/Edit'
 import FilterAltIcon from '@mui/icons-material/FilterAlt'
+import LogoutIcon from '@mui/icons-material/Logout'
+import MoreVertIcon from '@mui/icons-material/MoreVert'
 import PersonAddAltIcon from '@mui/icons-material/PersonAddAlt'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -11,14 +14,18 @@ import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import Pagination from '@mui/material/Pagination'
+import Popover from '@mui/material/Popover'
+import Radio from '@mui/material/Radio'
+import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useParams } from 'react-router'
 
-import { updateCollection } from '../api/collection'
+import { leaveCollection, updateCollection } from '../api/collection'
 import { deleteMedia, uploadMedia } from '../api/media'
 import CollectionItem from '../components/CollectionItem'
 import CustomIconButton from '../components/CustomIconButton'
@@ -31,6 +38,13 @@ import SlidingSnackbar from '../components/SlidingSnackbar'
 import { useCollection } from '../hooks/useCollection'
 import { useAuth } from '../providers/useAuth'
 import { defaultMediaFilters, type MediaFilters } from '../types/mediaFilters'
+
+const previewDangerButtonSx = {
+    '&.Mui-disabled': {
+        backgroundColor: 'error.main',
+        color: 'error.contrastText',
+    },
+}
 
 function CollectionPage() {
     const { collectionId } = useParams<{ collectionId: string }>()
@@ -50,7 +64,12 @@ function CollectionPage() {
     const [deletingMedia, setDeletingMedia] = useState(false)
     const [inviteDialogOpen, setInviteDialogOpen] = useState(false)
     const [editDialogOpen, setEditDialogOpen] = useState(false)
+    const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
+    const [leaving, setLeaving] = useState(false)
+    const [keepMedia, setKeepMedia] = useState(true)
     const [filterBarOpen, setFilterBarOpen] = useState(false)
+    const [controlsAnchor, setControlsAnchor] = useState<HTMLElement | null>(null)
+    const fileInputRef = useRef<HTMLInputElement>(null)
     const [snackbar, setSnackbar] = useState<{
         message: string
         severity: 'success' | 'danger'
@@ -163,6 +182,33 @@ function CollectionPage() {
         }
     }
 
+    const handleLeaveCollection = async () => {
+        if (!collectionId) {
+            setLeaveDialogOpen(false)
+            setSnackbar({ message: 'Collection is unavailable.', severity: 'danger' })
+            return
+        }
+        if (!auth.accessToken) {
+            setLeaveDialogOpen(false)
+            setSnackbar({ message: 'Please sign in again.', severity: 'danger' })
+            return
+        }
+
+        try {
+            setLeaving(true)
+            await leaveCollection({ collectionId, accessToken: auth.accessToken, keepMedia })
+            navigate('/collections', { replace: true, state: { collectionLeft: true } })
+        } catch (error) {
+            setLeaveDialogOpen(false)
+            setSnackbar({
+                message: error instanceof Error ? error.message : 'Failed to leave collection.',
+                severity: 'danger',
+            })
+        } finally {
+            setLeaving(false)
+        }
+    }
+
     const media = collection?.media ?? []
     const isModerator = collection?.current_user_role === 'moderator'
     const mediaPageSize = 16
@@ -201,53 +247,94 @@ function CollectionPage() {
                     </Typography>
                 </Box>
 
-                <Box
-                    sx={{
-                        display: 'flex',
-                        gap: 1,
+                <CustomIconButton
+                    id="collection-controls-button"
+                    ariaLabel="collection controls"
+                    aria-haspopup="dialog"
+                    aria-expanded={Boolean(controlsAnchor)}
+                    aria-controls={controlsAnchor ? 'collection-controls-menu' : undefined}
+                    onClick={(event) => setControlsAnchor(event.currentTarget)}
+                >
+                    <MoreVertIcon />
+                </CustomIconButton>
+                <Popover
+                    anchorEl={controlsAnchor}
+                    open={Boolean(controlsAnchor)}
+                    onClose={() => setControlsAnchor(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+                    marginThreshold={8}
+                    slotProps={{
+                        paper: {
+                            id: 'collection-controls-menu',
+                            role: 'dialog',
+                            'aria-label': 'Collection controls',
+                            sx: {
+                                borderRadius: 999,
+                                mt: 0.5,
+                                background: (theme) => theme.palette.background.paper,
+                            },
+                        },
                     }}
                 >
-                    {isModerator && (
-                        <CustomIconButton
-                            onClick={() => setEditDialogOpen(true)}
-                            ariaLabel="update"
-                        >
-                            <EditIcon />
-                        </CustomIconButton>
-                    )}
-
-                    <CustomIconButton
-                        onClick={() => setFilterBarOpen(!filterBarOpen)}
-                        ariaLabel="sort and filter"
-                    >
-                        <FilterAltIcon />
-                    </CustomIconButton>
-
-                    <CustomIconButton
-                        component="label"
-                        ariaLabel="add media"
-                        isLoading={uploading}
-                    >
-                        <AddPhotoAlternateIcon />
-
-                        {!uploading && (
-                            <input
-                                type="file"
-                                multiple
-                                hidden
-                                onChange={handleMediaSelect}
-                            />
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1 }}>
+                        {isModerator && (
+                            <CustomIconButton ariaLabel="update" onClick={() => {
+                                setControlsAnchor(null)
+                                setEditDialogOpen(true)
+                            }}>
+                                <EditIcon />
+                            </CustomIconButton>
                         )}
-                    </CustomIconButton>
-
-                    <CustomIconButton
-                        onClick={() => setInviteDialogOpen(true)}
-                        ariaLabel="invite members"
-                    >
-                        <PersonAddAltIcon />
-                    </CustomIconButton>
-
-                </Box>
+                        <CustomIconButton ariaLabel="sort and filter" onClick={() => {
+                            setControlsAnchor(null)
+                            setFilterBarOpen((open) => !open)
+                        }}>
+                            <FilterAltIcon />
+                        </CustomIconButton>
+                        <CustomIconButton ariaLabel="add media" isLoading={uploading} onClick={() => {
+                            fileInputRef.current?.click()
+                            setControlsAnchor(null)
+                        }}>
+                            <AddPhotoAlternateIcon />
+                        </CustomIconButton>
+                        <CustomIconButton ariaLabel="invite members" onClick={() => {
+                            setControlsAnchor(null)
+                            setInviteDialogOpen(true)
+                        }}>
+                            <PersonAddAltIcon />
+                        </CustomIconButton>
+                        <CustomIconButton
+                            ariaLabel="leave collection"
+                            onClick={() => {
+                                setControlsAnchor(null)
+                                setKeepMedia(true)
+                                setLeaveDialogOpen(true)
+                            }}
+                            sx={{
+                                backgroundColor: 'error.main',
+                                color: 'error.contrastText',
+                                '&:hover': { backgroundColor: 'error.dark' },
+                            }}
+                        >
+                            <LogoutIcon />
+                        </CustomIconButton>
+                        <CustomIconButton
+                            ariaLabel="delete collection (preview only)"
+                            disabled
+                            sx={previewDangerButtonSx}
+                        >
+                            <DeleteOutlinedIcon />
+                        </CustomIconButton>
+                    </Box>
+                </Popover>
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    hidden
+                    onChange={handleMediaSelect}
+                />
             </Box>
 
             {collection && (
@@ -315,6 +402,56 @@ function CollectionPage() {
                     />
                 </Box>
             )}
+
+            <Dialog
+                open={leaveDialogOpen}
+                onClose={() => !leaving && setLeaveDialogOpen(false)}
+            >
+                <DialogTitle>Leave this collection?</DialogTitle>
+                <DialogContent>
+                    {collection?.members_count !== 1 && (
+                        <>
+                            <DialogContentText>What should happen to your uploaded media?</DialogContentText>
+                            <RadioGroup
+                                aria-label="Your uploaded media"
+                                value={keepMedia ? 'keep' : 'delete'}
+                                onChange={(event) => setKeepMedia(event.target.value === 'keep')}
+                            >
+                                <FormControlLabel
+                                    value="keep"
+                                    control={<Radio />}
+                                    label="Keep my uploaded media in the collection"
+                                    disabled={leaving}
+                                />
+                                <FormControlLabel
+                                    value="delete"
+                                    control={<Radio />}
+                                    label="Permanently delete my uploaded media"
+                                    disabled={leaving}
+                                />
+                            </RadioGroup>
+                        </>
+                    )}
+                    <DialogContentText>
+                        {collection?.members_count === 1
+                            ? 'You are the last member. The collection and all its media will be permanently deleted.'
+                            : 'If you are the last member when you leave, the collection and all its media will be permanently deleted, regardless of your choice.'}
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setLeaveDialogOpen(false)} disabled={leaving}>
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleLeaveCollection}
+                        color="error"
+                        variant="contained"
+                        disabled={leaving}
+                    >
+                        {leaving ? 'Leaving...' : 'Leave collection'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             <Dialog
                 open={mediaToDelete !== null}

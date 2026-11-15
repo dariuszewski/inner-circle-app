@@ -12,7 +12,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 
 import { createCollection } from '../api/collection'
 import CollectionListFilterBar from '../components/CollectionListFilterBar'
@@ -27,6 +28,11 @@ import { type CollectionFilters,defaultCollectionFilters } from '../types/collec
 
 export default function CollectionListPage() {
   const auth = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const navigationState: unknown = location.state
+  const collectionLeft = typeof navigationState === 'object' && navigationState !== null
+    && 'collectionLeft' in navigationState && navigationState.collectionLeft === true
   const [page, setPage] = useState(1)
   const [filters, setFilters] = useState<CollectionFilters>(defaultCollectionFilters)
   const { data, isLoading, error, refetch } = useCollections(page, filters)
@@ -34,13 +40,24 @@ export default function CollectionListPage() {
   const { users: members, isLoading: membersLoading } = useUsers(filterBarOpen)
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
-  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'danger' } | null>(null)
+  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'danger' } | null>(
+    () => collectionLeft ? { message: 'Successfully left the collection.', severity: 'success' } : null,
+  )
   const [collectionTitle, setCollectionTitle] = useState('')
   const [collectionDescription, setCollectionDescription] = useState('')
   // Sorting never hides collections, so it doesn't count as filtering.
   const isFiltering = Boolean(
     filters.search.trim() || filters.from || filters.to || filters.memberIds.length,
   )
+
+  useEffect(() => {
+    if (collectionLeft) {
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [collectionLeft, location.pathname, location.search, location.hash, navigate])
 
   const handleOpen = () => {
     setOpen(true)
@@ -73,19 +90,34 @@ export default function CollectionListPage() {
     }
   }
 
+  const snackbarElement = (
+    <SlidingSnackbar
+      open={snackbar !== null}
+      message={snackbar?.message}
+      severity={snackbar?.severity ?? 'info'}
+      onClose={() => setSnackbar(null)}
+    />
+  )
+
   if (isLoading || loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-        <CircularProgress />
-      </Box>
+      <>
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+          <CircularProgress />
+        </Box>
+        {snackbarElement}
+      </>
     )
   }
 
   if (error) {
     return (
-      <Typography color="error">
-        Failed to load collections: {error}
-      </Typography>
+      <>
+        <Typography color="error">
+          Failed to load collections: {error}
+        </Typography>
+        {snackbarElement}
+      </>
     )
   }
 
@@ -222,13 +254,7 @@ export default function CollectionListPage() {
         </DialogActions>
       </Dialog>
 
-      <SlidingSnackbar
-        open={snackbar !== null}
-        message={snackbar?.message}
-        severity={snackbar?.severity ?? 'info'}
-        onClose={() => setSnackbar(null)}
-      />
+      {snackbarElement}
     </Box>
-
   )
 }

@@ -168,4 +168,26 @@ async function updateCollection({
   return (await response.json()) as CollectionRetrieve
 }
 
-export { createCollection, getCollection, getCollections, updateCollection }
+async function leaveCollection({
+  collectionId,
+  accessToken,
+  keepMedia,
+}: {
+  collectionId: number | string
+  accessToken: string
+  keepMedia: boolean
+}): Promise<void> {
+  const params = new URLSearchParams({ keep_media: String(keepMedia) })
+  const response = await fetch(`/api/collections/leave-collection/${collectionId}?${params}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+
+  if (!response.ok) {
+    throw await parseError(response, 'Failed to leave collection.')
+  }
+}
+
+export { createCollection, getCollection, getCollections, leaveCollection, updateCollection }

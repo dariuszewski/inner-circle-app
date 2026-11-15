@@ -14,7 +14,7 @@ import MemberAvatar from './MemberAvatar'
 type MembersDialogProps = {
 	open: boolean
 	members: UserResponsePublic[]
-	ownerId: number
+	ownerId: number | null
 	onClose: () => void
 }
 

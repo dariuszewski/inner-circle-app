@@ -14,7 +14,7 @@ const MAX_AVATARS = 7
 type MembersSummaryProps = {
 	count: number
 	members: UserResponsePublic[]
-	ownerId: number
+	ownerId: number | null
 	itemsCount: number
 }
 

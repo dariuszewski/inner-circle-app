@@ -1,11 +1,24 @@
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import CollectionInvitation, Comment, Reaction, ReactionType
+from models import (
+    Collection,
+    CollectionInvitation,
+    Comment,
+    Media,
+    MediaType,
+    Reaction,
+    ReactionType,
+    UserCollection,
+    UserCollectionRole,
+)
+from routes import collections as collection_routes
 from tests.conftest import (
     add_user_to_collection_members,
     auth_header,
@@ -253,6 +266,84 @@ async def test_get_detailed_collection(
 
 
 @pytest.mark.anyio
+async def test_collection_update_requires_moderator_membership(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await create_test_user(
+        client,
+        username="collection_author",
+        email="collection_author@example.com",
+        password="StrongPass123!",
+    )
+    moderator = await create_test_user(
+        client,
+        username="collection_moderator",
+        email="collection_moderator@example.com",
+        password="StrongPass123!",
+    )
+    owner_token = await login_user(client, owner["username"], "StrongPass123!")
+    moderator_token = await login_user(client, moderator["username"], "StrongPass123!")
+    owner_headers = auth_header(owner_token["access_token"])
+    moderator_headers = auth_header(moderator_token["access_token"])
+    collection = await client.post(
+        "/api/collections", json={"name": "Original"}, headers=owner_headers
+    )
+    collection_id = collection.json()["id"]
+    owner_membership = await db_session.get(
+        UserCollection, (owner["id"], collection_id)
+    )
+    assert owner_membership is not None
+    assert owner_membership.user_role == UserCollectionRole.MODERATOR
+    owner_membership.user_role = UserCollectionRole.CONTRIBUTOR
+    db_session.add(
+        UserCollection(
+            user_id=moderator["id"],
+            collection_id=collection_id,
+            user_role=UserCollectionRole.MODERATOR,
+        )
+    )
+    await db_session.commit()
+
+    upload = await client.post(
+        "/api/media",
+        params={"collection_id": collection_id},
+        files=[("files", ("photo.jpg", b"fake-image-data", "image/jpeg"))],
+        headers=moderator_headers,
+    )
+    assert upload.status_code == 201
+    media_id = upload.json()[0]["id"]
+    response = await client.put(
+        f"/api/collections/{collection_id}",
+        json={"name": "Updated", "cover_image_id": media_id},
+        headers=moderator_headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["name"] == "Updated"
+    assert response.json()["cover_image"]["id"] == media_id
+
+    details = await client.get(
+        f"/api/collections/{collection_id}", headers=moderator_headers
+    )
+    assert details.json()["current_user_role"] == "moderator"
+    assert details.json()["created_by_id"] == owner["id"]
+
+    response = await client.put(
+        f"/api/collections/{collection_id}",
+        json={"name": "Forbidden"},
+        headers=owner_headers,
+    )
+    assert response.status_code == 400
+    await db_session.delete(owner_membership)
+    await db_session.commit()
+    response = await client.put(
+        f"/api/collections/{collection_id}",
+        json={"name": "Forbidden"},
+        headers=owner_headers,
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.anyio
 async def test_invitation_acceptance_leave_collection(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
@@ -340,6 +431,207 @@ async def test_invitation_acceptance_leave_collection(
         headers=headers,
     )
     assert response.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_leave_collection_with_multiple_other_members(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await create_test_user(
+        client,
+        username="leaving_member",
+        email="leaving_member@example.com",
+        password="StrongPass123!",
+    )
+    token = await login_user(client, user["username"], "StrongPass123!")
+    headers = auth_header(token["access_token"])
+    collection = await client.post(
+        "/api/collections", json={"name": "Shared"}, headers=headers
+    )
+    collection_id = collection.json()["id"]
+    member_ids = []
+    for index in range(2):
+        member = await create_test_user(
+            client,
+            username=f"other_member_{index}",
+            email=f"other_member_{index}@example.com",
+            password="StrongPass123!",
+        )
+        member_ids.append(member["id"])
+        await add_user_to_collection_members(db_session, member["id"], collection_id)
+
+    commit = AsyncMock(wraps=db_session.commit)
+    monkeypatch.setattr(db_session, "commit", commit)
+    response = await client.delete(
+        f"/api/collections/leave-collection/{collection_id}", headers=headers
+    )
+    assert response.status_code == 200
+    commit.assert_awaited_once()
+    memberships = (
+        await db_session.scalars(
+            select(UserCollection).where(UserCollection.collection_id == collection_id)
+        )
+    ).all()
+    assert {member.user_id for member in memberships} == set(member_ids)
+    assert (
+        sum(member.user_role == UserCollectionRole.MODERATOR for member in memberships)
+        == 1
+    )
+
+
+@pytest.mark.anyio
+async def test_leave_collection_deletes_storage_keys_in_background(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    mock_s3_client: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = await create_test_user(
+        client,
+        username="blob_owner",
+        email="blob_owner@example.com",
+        password="StrongPass123!",
+    )
+    token = await login_user(client, user["username"], "StrongPass123!")
+    headers = auth_header(token["access_token"])
+    collection = await client.post(
+        "/api/collections", json={"name": "Blob collection"}, headers=headers
+    )
+    collection_id = collection.json()["id"]
+    other_user = await create_test_user(
+        client,
+        username="remaining_member",
+        email="remaining_member@example.com",
+        password="StrongPass123!",
+    )
+    await add_user_to_collection_members(db_session, other_user["id"], collection_id)
+    db_session.add(
+        Media(
+            collection_id=collection_id,
+            uploaded_by_id=other_user["id"],
+            file_path="remaining.jpg",
+            media_type=MediaType.IMAGE,
+        )
+    )
+    await db_session.commit()
+    upload = await client.post(
+        "/api/media",
+        params={"collection_id": collection_id},
+        files=[("files", ("photo.jpg", b"fake-image-data", "image/jpeg"))],
+        headers=headers,
+    )
+    assert upload.status_code == 201
+    blob_key = mock_s3_client.put_object.await_args.kwargs["Key"]
+    mock_s3_client.delete_objects.return_value = {}
+
+    async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
+        yield mock_s3_client
+
+    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    response = await client.delete(
+        f"/api/collections/leave-collection/{collection_id}",
+        params={"keep_media": "false"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    mock_s3_client.delete_objects.assert_awaited_once_with(
+        Bucket=collection_routes.settings.storage_bucket_collections,
+        Delete={"Objects": [{"Key": blob_key}]},
+    )
+    remaining = (
+        await db_session.scalars(
+            select(Media.file_path).where(Media.collection_id == collection_id)
+        )
+    ).all()
+    assert remaining == ["remaining.jpg"]
+    assert await db_session.get(Collection, collection_id) is not None
+
+
+@pytest.mark.anyio
+async def test_last_member_leaves_and_deletes_all_collection_blobs(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    mock_s3_client: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = await create_test_user(
+        client,
+        username="last_member",
+        email="last_member@example.com",
+        password="StrongPass123!",
+    )
+    former_member = await create_test_user(
+        client,
+        username="former_member",
+        email="former_member@example.com",
+        password="StrongPass123!",
+    )
+    token = await login_user(client, user["username"], "StrongPass123!")
+    headers = auth_header(token["access_token"])
+    collection = await client.post(
+        "/api/collections", json={"name": "Last member"}, headers=headers
+    )
+    collection_id = collection.json()["id"]
+    db_session.add_all(
+        [
+            Media(
+                collection_id=collection_id,
+                uploaded_by_id=user["id"],
+                file_path="mine.jpg",
+                media_type=MediaType.IMAGE,
+            ),
+            Media(
+                collection_id=collection_id,
+                uploaded_by_id=former_member["id"],
+                file_path="former.jpg",
+                media_type=MediaType.IMAGE,
+            ),
+        ]
+    )
+    await db_session.commit()
+    mock_s3_client.delete_objects.return_value = {}
+
+    async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
+        yield mock_s3_client
+
+    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    response = await client.delete(
+        f"/api/collections/leave-collection/{collection_id}", headers=headers
+    )
+
+    assert response.status_code == 200
+    assert await db_session.get(Collection, collection_id) is None
+    mock_s3_client.delete_objects.assert_awaited_once()
+    deleted = mock_s3_client.delete_objects.await_args.kwargs
+    assert deleted["Bucket"] == collection_routes.settings.storage_bucket_collections
+    assert {item["Key"] for item in deleted["Delete"]["Objects"]} == {
+        f"{collection_id}/mine.jpg",
+        f"{collection_id}/former.jpg",
+    }
+
+
+@pytest.mark.anyio
+async def test_bulk_delete_reports_storage_errors(
+    mock_s3_client: AsyncMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
+        yield mock_s3_client
+
+    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    await collection_routes.bulk_delete_blobs_from_storage([])
+    mock_s3_client.delete_objects.assert_not_awaited()
+
+    mock_s3_client.delete_objects.return_value = {
+        "Errors": [{"Key": "0", "Code": "AccessDenied"}]
+    }
+    with pytest.raises(RuntimeError, match="AccessDenied"):
+        await collection_routes.bulk_delete_blobs_from_storage(["0", "1"])
+
+    mock_s3_client.delete_objects.assert_awaited_once_with(
+        Bucket=collection_routes.settings.storage_bucket_collections,
+        Delete={"Objects": [{"Key": "0"}, {"Key": "1"}]},
+    )
 
 
 @pytest.mark.anyio

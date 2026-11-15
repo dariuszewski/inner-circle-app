@@ -49,8 +49,8 @@ export type PaginatedResponse<T> = {
 };
 
 export type CollectionDetailedRetrieve = CollectionRetrieve & {
-  created_by_id: number;
-  created_by: UserResponsePublic;
+  created_by_id: number | null;
+  created_by: UserResponsePublic | null;
   current_user_role: 'moderator' | 'contributor';
   members_count: number;
   members: UserResponsePublic[];
