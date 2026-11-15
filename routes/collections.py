@@ -601,3 +601,34 @@ async def leave_collection(
         background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
 
     return {"message": "Successfully left the collection."}
+
+
+@router.delete("/delete-collection/{collection_id}", status_code=status.HTTP_200_OK)
+async def delete_collection(
+    collection_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
+) -> dict[str, str]:
+    collection = await db.get(Collection, collection_id)
+    if collection is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Collection not found or access denied.",
+        )
+    if collection.created_by_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to delete this collection.",
+        )
+    # Retrieve all media items associated with the collection
+    media_stmt = select(Media).where(Media.collection_id == collection_id)
+    media_items = (await db.scalars(media_stmt)).all()
+    blob_names = [f"{collection_id}/{media.file_path}" for media in media_items]
+
+    if blob_names:
+        background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
+
+    await db.delete(collection)
+    await db.commit()
+    return {"message": "Successfully deleted the collection."}

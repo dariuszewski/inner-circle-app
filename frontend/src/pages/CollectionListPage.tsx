@@ -31,8 +31,10 @@ export default function CollectionListPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const navigationState: unknown = location.state
-  const collectionLeft = typeof navigationState === 'object' && navigationState !== null
-    && 'collectionLeft' in navigationState && navigationState.collectionLeft === true
+  const flashMessage = typeof navigationState === 'object' && navigationState !== null
+    && 'flashMessage' in navigationState && typeof navigationState.flashMessage === 'string'
+    ? navigationState.flashMessage
+    : null
   const [page, setPage] = useState(1)
   const [filters, setFilters] = useState<CollectionFilters>(defaultCollectionFilters)
   const { data, isLoading, error, refetch } = useCollections(page, filters)
@@ -41,7 +43,7 @@ export default function CollectionListPage() {
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'danger' } | null>(
-    () => collectionLeft ? { message: 'Successfully left the collection.', severity: 'success' } : null,
+    () => flashMessage ? { message: flashMessage, severity: 'success' } : null,
   )
   const [collectionTitle, setCollectionTitle] = useState('')
   const [collectionDescription, setCollectionDescription] = useState('')
@@ -51,13 +53,13 @@ export default function CollectionListPage() {
   )
 
   useEffect(() => {
-    if (collectionLeft) {
+    if (flashMessage) {
       navigate(`${location.pathname}${location.search}${location.hash}`, {
         replace: true,
         state: null,
       })
     }
-  }, [collectionLeft, location.pathname, location.search, location.hash, navigate])
+  }, [flashMessage, location.pathname, location.search, location.hash, navigate])
 
   const handleOpen = () => {
     setOpen(true)

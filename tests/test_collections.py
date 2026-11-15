@@ -612,6 +612,75 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
 
 
 @pytest.mark.anyio
+async def test_only_collection_owner_can_delete_collection(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    mock_s3_client: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner = await create_test_user(
+        client,
+        username="delete_owner",
+        email="delete_owner@example.com",
+        password="StrongPass123!",
+    )
+    moderator = await create_test_user(
+        client,
+        username="delete_moderator",
+        email="delete_moderator@example.com",
+        password="StrongPass123!",
+    )
+    owner_token = await login_user(client, owner["username"], "StrongPass123!")
+    moderator_token = await login_user(client, moderator["username"], "StrongPass123!")
+    owner_headers = auth_header(owner_token["access_token"])
+    moderator_headers = auth_header(moderator_token["access_token"])
+    collection = await client.post(
+        "/api/collections", json={"name": "Disband"}, headers=owner_headers
+    )
+    collection_id = collection.json()["id"]
+    db_session.add_all(
+        [
+            UserCollection(
+                user_id=moderator["id"],
+                collection_id=collection_id,
+                user_role=UserCollectionRole.MODERATOR,
+            ),
+            Media(
+                collection_id=collection_id,
+                uploaded_by_id=owner["id"],
+                file_path="owner.jpg",
+                media_type=MediaType.IMAGE,
+            ),
+        ]
+    )
+    await db_session.commit()
+    mock_s3_client.delete_objects.return_value = {}
+
+    async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
+        yield mock_s3_client
+
+    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    response = await client.delete(
+        f"/api/collections/delete-collection/{collection_id}",
+        headers=moderator_headers,
+    )
+    assert response.status_code == 403
+    assert await db_session.get(Collection, collection_id) is not None
+    mock_s3_client.delete_objects.assert_not_awaited()
+
+    response = await client.delete(
+        f"/api/collections/delete-collection/{collection_id}",
+        headers=owner_headers,
+    )
+    assert response.status_code == 200
+    assert await db_session.get(Collection, collection_id) is None
+    mock_s3_client.delete_objects.assert_awaited_once_with(
+        Bucket=collection_routes.settings.storage_bucket_collections,
+        Delete={"Objects": [{"Key": f"{collection_id}/owner.jpg"}]},
+    )
+
+
+@pytest.mark.anyio
 async def test_bulk_delete_reports_storage_errors(
     mock_s3_client: AsyncMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -25,7 +25,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useParams } from 'react-router'
 
-import { leaveCollection, updateCollection } from '../api/collection'
+import { deleteCollection, leaveCollection, updateCollection } from '../api/collection'
 import { deleteMedia, uploadMedia } from '../api/media'
 import CollectionItem from '../components/CollectionItem'
 import CustomIconButton from '../components/CustomIconButton'
@@ -39,11 +39,10 @@ import { useCollection } from '../hooks/useCollection'
 import { useAuth } from '../providers/useAuth'
 import { defaultMediaFilters, type MediaFilters } from '../types/mediaFilters'
 
-const previewDangerButtonSx = {
-    '&.Mui-disabled': {
-        backgroundColor: 'error.main',
-        color: 'error.contrastText',
-    },
+const dangerButtonSx = {
+    backgroundColor: 'error.main',
+    color: 'error.contrastText',
+    '&:hover': { backgroundColor: 'error.dark' },
 }
 
 function CollectionPage() {
@@ -66,6 +65,8 @@ function CollectionPage() {
     const [editDialogOpen, setEditDialogOpen] = useState(false)
     const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
     const [leaving, setLeaving] = useState(false)
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+    const [deletingCollection, setDeletingCollection] = useState(false)
     const [keepMedia, setKeepMedia] = useState(true)
     const [filterBarOpen, setFilterBarOpen] = useState(false)
     const [controlsAnchor, setControlsAnchor] = useState<HTMLElement | null>(null)
@@ -197,7 +198,10 @@ function CollectionPage() {
         try {
             setLeaving(true)
             await leaveCollection({ collectionId, accessToken: auth.accessToken, keepMedia })
-            navigate('/collections', { replace: true, state: { collectionLeft: true } })
+            navigate('/collections', {
+                replace: true,
+                state: { flashMessage: 'Successfully left the collection.' },
+            })
         } catch (error) {
             setLeaveDialogOpen(false)
             setSnackbar({
@@ -209,8 +213,35 @@ function CollectionPage() {
         }
     }
 
+    const handleDeleteCollection = async () => {
+        if (!collectionId || !auth.accessToken) {
+            setDeleteDialogOpen(false)
+            setSnackbar({ message: 'Please sign in again.', severity: 'danger' })
+            return
+        }
+
+        try {
+            setDeletingCollection(true)
+            await deleteCollection({ collectionId, accessToken: auth.accessToken })
+            navigate('/collections', {
+                replace: true,
+                state: { flashMessage: 'Collection deleted permanently.' },
+            })
+        } catch (error) {
+            setDeleteDialogOpen(false)
+            setSnackbar({
+                message: error instanceof Error ? error.message : 'Failed to delete collection.',
+                severity: 'danger',
+            })
+        } finally {
+            setDeletingCollection(false)
+        }
+    }
+
     const media = collection?.media ?? []
     const isModerator = collection?.current_user_role === 'moderator'
+    const isOwner =
+        collection?.created_by_id != null && collection.created_by_id === auth.user?.id
     const mediaPageSize = 16
     const mediaPageCount = Math.ceil(media.length / mediaPageSize)
     const visibleMedia = media.slice(
@@ -311,21 +342,22 @@ function CollectionPage() {
                                 setKeepMedia(true)
                                 setLeaveDialogOpen(true)
                             }}
-                            sx={{
-                                backgroundColor: 'error.main',
-                                color: 'error.contrastText',
-                                '&:hover': { backgroundColor: 'error.dark' },
-                            }}
+                            sx={dangerButtonSx}
                         >
                             <LogoutIcon />
                         </CustomIconButton>
-                        <CustomIconButton
-                            ariaLabel="delete collection (preview only)"
-                            disabled
-                            sx={previewDangerButtonSx}
-                        >
-                            <DeleteOutlinedIcon />
-                        </CustomIconButton>
+                        {isOwner && (
+                            <CustomIconButton
+                                ariaLabel="delete collection"
+                                onClick={() => {
+                                    setControlsAnchor(null)
+                                    setDeleteDialogOpen(true)
+                                }}
+                                sx={dangerButtonSx}
+                            >
+                                <DeleteOutlinedIcon />
+                            </CustomIconButton>
+                        )}
                     </Box>
                 </Popover>
                 <input
@@ -449,6 +481,35 @@ function CollectionPage() {
                         disabled={leaving}
                     >
                         {leaving ? 'Leaving...' : 'Leave collection'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog
+                open={deleteDialogOpen}
+                onClose={() => !deletingCollection && setDeleteDialogOpen(false)}
+            >
+                <DialogTitle>Delete this collection?</DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        This action is irreversible. The collection and all media in it,
+                        including uploads from other members, will be permanently deleted.
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        onClick={() => setDeleteDialogOpen(false)}
+                        disabled={deletingCollection}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleDeleteCollection}
+                        color="error"
+                        variant="contained"
+                        disabled={deletingCollection}
+                    >
+                        {deletingCollection ? 'Deleting...' : 'Delete permanently'}
                     </Button>
                 </DialogActions>
             </Dialog>

@@ -190,4 +190,30 @@ async function leaveCollection({
   }
 }
 
-export { createCollection, getCollection, getCollections, leaveCollection, updateCollection }
+async function deleteCollection({
+  collectionId,
+  accessToken,
+}: {
+  collectionId: number | string
+  accessToken: string
+}): Promise<void> {
+  const response = await fetch(`/api/collections/delete-collection/${collectionId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+
+  if (!response.ok) {
+    throw await parseError(response, 'Failed to delete collection.')
+  }
+}
+
+export {
+  createCollection,
+  deleteCollection,
+  getCollection,
+  getCollections,
+  leaveCollection,
+  updateCollection,
+}
