@@ -16,6 +16,7 @@ import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
+import LinearProgress from '@mui/material/LinearProgress'
 import Pagination from '@mui/material/Pagination'
 import Popover from '@mui/material/Popover'
 import Radio from '@mui/material/Radio'
@@ -57,6 +58,10 @@ function CollectionPage() {
         refetch,
     } = useCollection(collectionId, filters)
     const [uploading, setUploading] = useState(false)
+    const [uploadProgress, setUploadProgress] = useState<{
+        current: number
+        total: number
+    } | null>(null)
     const [mediaPage, setMediaPage] = useState(1)
     const [activeMediaIndex, setActiveMediaIndex] = useState<number | null>(null)
     const [mediaToDelete, setMediaToDelete] = useState<{ id: number } | null>(null)
@@ -101,15 +106,22 @@ function CollectionPage() {
             return
         }
 
+        const uploaded = []
+
         try {
             setUploading(true)
             setSnackbar(null)
 
-            const uploaded = await uploadMedia({
-                collectionId,
-                files,
-                accessToken: auth.accessToken,
-            })
+            for (const [index, file] of files.entries()) {
+                setUploadProgress({ current: index + 1, total: files.length })
+                uploaded.push(
+                    ...(await uploadMedia({
+                        collectionId,
+                        files: [file],
+                        accessToken: auth.accessToken,
+                    })),
+                )
+            }
 
             setSnackbar({
                 message: `${uploaded.length} file${uploaded.length === 1 ? '' : 's'} uploaded successfully`,
@@ -117,15 +129,18 @@ function CollectionPage() {
             })
             await refetch()
         } catch (error) {
+            if (uploaded.length > 0) {
+                await refetch()
+            }
             setSnackbar({
-                message:
-                    error instanceof Error
-                        ? error.message
-                        : 'Failed to upload media',
+                message: `${uploaded.length > 0 ? `${uploaded.length} uploaded. ` : ''}${
+                    error instanceof Error ? error.message : 'Failed to upload media'
+                }`,
                 severity: 'danger',
             })
         } finally {
             setUploading(false)
+            setUploadProgress(null)
             event.target.value = ''
         }
 
@@ -368,6 +383,19 @@ function CollectionPage() {
                     onChange={handleMediaSelect}
                 />
             </Box>
+
+            {uploadProgress && (
+                <Box
+                    role="status"
+                    aria-live="polite"
+                    sx={{ mt: 1.5, textAlign: 'left' }}
+                >
+                    <Typography variant="body2" sx={{ mb: 0.75 }}>
+                        Uploading item {uploadProgress.current}/{uploadProgress.total}
+                    </Typography>
+                    <LinearProgress />
+                </Box>
+            )}
 
             {collection && (
                 <MembersSummary

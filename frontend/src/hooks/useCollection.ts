@@ -73,7 +73,7 @@ export function useCollection(
   const refetch = useCallback(async () => {
     setState((previous) => ({
       ...previous,
-      isLoading: true,
+      isLoading: previous.data === null,
       error: null,
     }))
 

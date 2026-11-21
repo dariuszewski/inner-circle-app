@@ -16,7 +16,6 @@ import GuestLayout from './layouts/GuestLayout.tsx';
 import RootLayout from './layouts/RootLayout.tsx';
 import homeLoader from './loaders/homeLoader.ts';
 import CollectionListPage from './pages/CollectionListPage.tsx';
-import CollectionPage from './pages/CollectionPage.tsx';
 import HomePage from './pages/HomePage.tsx';
 import InvitePage from './pages/InvitePage.tsx';
 import NotFoundPage from './pages/NotFoundPage.tsx';
@@ -29,6 +28,9 @@ const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage.ts
 const LoginPage = lazy(() => import('./pages/auth/LoginPage.tsx'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage.tsx'));
 const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage.tsx'));
+
+// collection detail loaded when needed
+const CollectionPage = lazy(() => import('./pages/CollectionPage.tsx'));
 
 // settings routes loaded when needed
 const ChangeEmailPage = lazy(() => import('./pages/settings/ChangeEmailPage.tsx'));
