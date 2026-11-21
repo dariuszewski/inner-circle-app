@@ -21,7 +21,7 @@ import Popover from '@mui/material/Popover'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useParams } from 'react-router'
 
@@ -57,6 +57,7 @@ function CollectionPage() {
         refetch,
     } = useCollection(collectionId, filters)
     const [uploading, setUploading] = useState(false)
+    const [uploadElapsedSeconds, setUploadElapsedSeconds] = useState(0)
     const [mediaPage, setMediaPage] = useState(1)
     const [activeMediaIndex, setActiveMediaIndex] = useState<number | null>(null)
     const [mediaToDelete, setMediaToDelete] = useState<{ id: number } | null>(null)
@@ -75,6 +76,17 @@ function CollectionPage() {
         message: string
         severity: 'success' | 'danger'
     } | null>(null)
+
+    useEffect(() => {
+        if (!uploading) return
+
+        const startedAt = Date.now()
+        const timer = window.setInterval(() => {
+            setUploadElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000))
+        }, 250)
+
+        return () => window.clearInterval(timer)
+    }, [uploading])
 
     if (loading) {
         return (
@@ -102,6 +114,7 @@ function CollectionPage() {
         }
 
         try {
+            setUploadElapsedSeconds(0)
             setUploading(true)
             setSnackbar(null)
 
@@ -368,6 +381,26 @@ function CollectionPage() {
                     onChange={handleMediaSelect}
                 />
             </Box>
+
+            {uploading && (
+                <Box
+                    role="status"
+                    aria-live="polite"
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 1,
+                        mt: 1.5,
+                    }}
+                >
+                    <CircularProgress size={18} />
+                    <Typography variant="body2">
+                        Uploading... {Math.floor(uploadElapsedSeconds / 60)}:
+                        {String(uploadElapsedSeconds % 60).padStart(2, '0')}
+                    </Typography>
+                </Box>
+            )}
 
             {collection && (
                 <MembersSummary
