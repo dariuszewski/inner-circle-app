@@ -20,7 +20,7 @@ Prerequisites:
 
 1. Clone the repository and enter the project directory:
    ```bash
-   git clone <repository-url>
+   git clone inner-circle-app
    cd inner-circle-app
    ```
 
@@ -172,6 +172,8 @@ MAX_UPLOAD_SIZE_BYTES=10485760
 MAX_DATA_STORAGE_PER_USER_BYTES=1073741824
 STORAGE_URL=http://storage:8333
 STORAGE_BUCKET_PROFILE_PICTURES=profile-pictures
+STORAGE_BUCKET_COLLECTIONS=collections
+STORAGE_BUCKET_THUMBNAILS=thumbnails
 STORAGE_ACCESS_KEY=inner_circle
 STORAGE_SECRET_KEY=inner_circle
 STORAGE_REGION=us-east-1

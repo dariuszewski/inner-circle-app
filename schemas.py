@@ -157,6 +157,14 @@ class MediaRetrieve(MediaBase):
         blob = self.file_path
         return HttpUrl(f"{base_url}{endpoint}/{collection_id}/{blob}")
 
+    @computed_field
+    def thumbnail_url(self) -> HttpUrl:
+        base_url = settings.base_url
+        endpoint = "/api/media/media-thumbnail"
+        collection_id = self.collection_id
+        blob = self.file_path
+        return HttpUrl(f"{base_url}{endpoint}/{collection_id}/{blob}")
+
 
 class MediaRetrieveDetailed(MediaRetrieve):
     comments: list["CommentRetrieve"] = Field(default_factory=list)

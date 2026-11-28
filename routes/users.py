@@ -126,6 +126,11 @@ def _schedule_account_deletion(
             bulk_delete_blobs_from_storage,
             collection_blob_names,
         )
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            collection_blob_names,
+            bucket=settings.storage_bucket_thumbnails,
+        )
     if profile_image:
         background_tasks.add_task(
             bulk_delete_blobs_from_storage,

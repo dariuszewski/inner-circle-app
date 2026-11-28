@@ -24,8 +24,17 @@ async def get_storage() -> AsyncGenerator[AioBaseClient, None]:
         yield client
 
 
+async def ensure_bucket(bucket_name: str) -> None:
+    async for client in get_storage():
+        response = await client.list_buckets()
+        existing_buckets = {bucket["Name"] for bucket in response.get("Buckets", [])}
+        if bucket_name not in existing_buckets:
+            await client.create_bucket(Bucket=bucket_name)
+
+
 __all__ = [
     "build_session",
+    "ensure_bucket",
     "get_storage",
     "session",
 ]

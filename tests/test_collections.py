@@ -535,8 +535,13 @@ async def test_leave_collection_deletes_storage_keys_in_background(
     )
 
     assert response.status_code == 200
-    mock_s3_client.delete_objects.assert_awaited_once_with(
+    assert mock_s3_client.delete_objects.await_count == 2
+    mock_s3_client.delete_objects.assert_any_await(
         Bucket=collection_utils.settings.storage_bucket_collections,
+        Delete={"Objects": [{"Key": blob_key}]},
+    )
+    mock_s3_client.delete_objects.assert_any_await(
+        Bucket=collection_utils.settings.storage_bucket_thumbnails,
         Delete={"Objects": [{"Key": blob_key}]},
     )
     remaining = (
@@ -602,12 +607,20 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
 
     assert response.status_code == 200
     assert await db_session.get(Collection, collection_id) is None
-    mock_s3_client.delete_objects.assert_awaited_once()
-    deleted = mock_s3_client.delete_objects.await_args.kwargs
-    assert deleted["Bucket"] == collection_utils.settings.storage_bucket_collections
-    assert {item["Key"] for item in deleted["Delete"]["Objects"]} == {
+    assert mock_s3_client.delete_objects.await_count == 2
+    deleted_keys = {
+        call.kwargs["Bucket"]: {
+            item["Key"] for item in call.kwargs["Delete"]["Objects"]
+        }
+        for call in mock_s3_client.delete_objects.await_args_list
+    }
+    expected_keys = {
         f"{collection_id}/mine.jpg",
         f"{collection_id}/former.jpg",
+    }
+    assert deleted_keys == {
+        collection_utils.settings.storage_bucket_collections: expected_keys,
+        collection_utils.settings.storage_bucket_thumbnails: expected_keys,
     }
 
 
@@ -674,8 +687,13 @@ async def test_only_collection_owner_can_delete_collection(
     )
     assert response.status_code == 200
     assert await db_session.get(Collection, collection_id) is None
-    mock_s3_client.delete_objects.assert_awaited_once_with(
+    assert mock_s3_client.delete_objects.await_count == 2
+    mock_s3_client.delete_objects.assert_any_await(
         Bucket=collection_utils.settings.storage_bucket_collections,
+        Delete={"Objects": [{"Key": f"{collection_id}/owner.jpg"}]},
+    )
+    mock_s3_client.delete_objects.assert_any_await(
+        Bucket=collection_utils.settings.storage_bucket_thumbnails,
         Delete={"Objects": [{"Key": f"{collection_id}/owner.jpg"}]},
     )
 

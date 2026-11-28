@@ -15,6 +15,7 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from config import settings
 from database import get_db
 from models import (
     Collection,
@@ -531,6 +532,11 @@ async def leave_collection(
     # schedule the deletion of blobs from storage if there are any
     if blob_names:
         background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            blob_names,
+            bucket=settings.storage_bucket_thumbnails,
+        )
 
     return {"message": "Successfully left the collection."}
 
@@ -558,9 +564,13 @@ async def delete_collection(
     media_items = (await db.scalars(media_stmt)).all()
     blob_names = [f"{collection_id}/{media.file_path}" for media in media_items]
 
-    if blob_names:
-        background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
-
     await db.delete(collection)
     await db.commit()
+    if blob_names:
+        background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            blob_names,
+            bucket=settings.storage_bucket_thumbnails,
+        )
     return {"message": "Successfully deleted the collection."}

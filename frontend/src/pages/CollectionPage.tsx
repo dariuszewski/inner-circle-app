@@ -435,7 +435,7 @@ function CollectionPage() {
                 {visibleMedia.map((item) => (
                     <CollectionItem
                         key={item.id}
-                        src={item.media_url}
+                        src={item.thumbnail_url || item.media_url}
                         alt={`Collection media ${item.id}`}
                         mediaType={item.media_type}
                         onClick={() => {

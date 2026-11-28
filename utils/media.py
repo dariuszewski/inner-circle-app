@@ -1,4 +1,8 @@
+from io import BytesIO
+
 from fastapi import HTTPException, UploadFile, status
+from PIL import Image
+from starlette.datastructures import Headers
 
 from models import MediaType
 
@@ -23,3 +27,30 @@ async def get_media_type(raw_media_type: str | None) -> str:
         return MediaType.VIDEO
     else:
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+
+
+async def make_thumbnail(file: UploadFile) -> UploadFile:
+    media_type = await get_media_type(file.content_type)
+    if media_type != MediaType.IMAGE:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+    await file.seek(0)
+    with Image.open(file.file) as source:
+        image = source.convert("RGB")
+        image.thumbnail((256, 256))
+
+        buffer = BytesIO()
+        image.save(
+            buffer,
+            format="WEBP",
+            quality=75,
+            method=6,
+        )
+
+    buffer.seek(0)
+
+    await file.seek(0)
+    return UploadFile(
+        filename=file.filename,
+        file=buffer,
+        headers=Headers({"content-type": "image/webp"}),
+    )

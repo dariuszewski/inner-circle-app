@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     storage_url: str = "http://storage:8333"
     storage_bucket_profile_pictures: str = "profile-pictures"
     storage_bucket_collections: str = "collections"
+    storage_bucket_thumbnails: str = "thumbnails"
     storage_access_key: str = "inner_circle"
     storage_secret_key: str = "inner_circle"
     storage_region: str = "us-east-1"

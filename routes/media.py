@@ -23,6 +23,7 @@ from models import (
     Collection,
     Comment,
     Media,
+    MediaType,
     Reaction,
     User,
     UserCollection,
@@ -31,7 +32,8 @@ from models import (
 from schemas import CommentCreate, MediaRetrieve, MediaRetrieveDetailed, ReactionCreate
 from storage import get_storage
 from utils.auth import get_current_user
-from utils.media import get_media_type, get_upload_file_size
+from utils.logging_config import logger
+from utils.media import get_media_type, get_upload_file_size, make_thumbnail
 
 router = APIRouter(
     prefix="/media",
@@ -89,6 +91,56 @@ async def get_media_object(
     )
 
 
+@router.get("/media-thumbnail/{collection_id:int}/{filename:str}")
+async def get_media_thumbnail(
+    collection_id: int,
+    filename: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    s3: Annotated[AioBaseClient, Depends(get_storage)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Response:
+
+    print(current_user)
+
+    # check if the user has access to the collection
+    stmt = select(Collection).where(
+        Collection.id == collection_id,
+        Collection.id.in_(
+            select(UserCollection.collection_id).where(
+                UserCollection.user_id == current_user.id
+            )
+        ),
+    )
+    collection = await db.scalar(stmt)
+
+    if collection is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Collection not found or access denied.",
+        )
+
+    try:
+        response = await s3.get_object(
+            Bucket=settings.storage_bucket_thumbnails,
+            Key=f"{collection_id}/{filename}",
+        )
+    except s3.exceptions.NoSuchKey as e:
+        raise HTTPException(
+            status_code=404,
+            detail="Media not found",
+        ) from e
+
+    content = await response["Body"].read()
+
+    return Response(
+        content=content,
+        media_type=response.get(
+            "ContentType",
+            "application/octet-stream",
+        ),
+    )
+
+
 @router.get("/{media_id}")
 async def get_media(
     media_id: int,
@@ -97,6 +149,7 @@ async def get_media(
 ) -> MediaRetrieveDetailed:
     stmt = (
         select(Media)
+        .execution_options(populate_existing=True)
         .options(
             selectinload(Media.uploaded_by),
             selectinload(Media.comments).selectinload(Comment.author),
@@ -218,6 +271,22 @@ async def upload_media(
                 detail=f"Failed to upload file to storage: {str(e)}",
             ) from e
 
+        if media_type == MediaType.IMAGE:
+            try:
+                thumbnail = await make_thumbnail(file)
+                await s3.put_object(
+                    Bucket=settings.storage_bucket_thumbnails,
+                    Key=f"{collection_id}/{file_name}",
+                    Body=await thumbnail.read(),
+                    ContentType=thumbnail.content_type,
+                )
+            except Exception:
+                logger.warning(
+                    "Failed to generate or upload thumbnail for %s",
+                    file_name,
+                    exc_info=True,
+                )
+
         media_obj = Media(
             file_path=file_name,
             file_size=file_size,
@@ -273,6 +342,11 @@ async def delete_media(
             Bucket=settings.storage_bucket_collections,
             Key=f"{media.collection_id}/{media.file_path}",
         )
+        if media.media_type == MediaType.IMAGE:
+            await s3.delete_object(
+                Bucket=settings.storage_bucket_thumbnails,
+                Key=f"{media.collection_id}/{media.file_path}",
+            )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

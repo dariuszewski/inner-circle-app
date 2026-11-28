@@ -8,6 +8,7 @@ export type MediaRetrieve = {
   uploaded_at: string;
   uploaded_by: UserResponsePublic | null;
   media_url: string;
+  thumbnail_url: string;
 };
 
 export type ReactionType = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry';
