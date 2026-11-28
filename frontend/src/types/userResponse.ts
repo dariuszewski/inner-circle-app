@@ -14,3 +14,11 @@ export type UserResponsePublic = {
   id: number;
   profile_image_url: string | null;
 };
+
+export type CollectionMember = {
+  id: number;
+  username: string;
+  created_at: string;
+  profile_image_url: string | null;
+  user_role: string;
+};

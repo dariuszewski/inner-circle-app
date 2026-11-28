@@ -5,7 +5,7 @@ import ButtonBase from '@mui/material/ButtonBase'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 
-import type { UserResponsePublic } from '../types/userResponse'
+import type { CollectionMember } from '../types/userResponse'
 import MemberAvatar from './MemberAvatar'
 import MembersDialog from './MembersDialog'
 
@@ -13,7 +13,7 @@ const MAX_AVATARS = 7
 
 type MembersSummaryProps = {
 	count: number
-	members: UserResponsePublic[]
+	members: CollectionMember[]
 	ownerId: number | null
 	itemsCount: number
 }

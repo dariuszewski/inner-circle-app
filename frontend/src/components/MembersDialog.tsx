@@ -8,17 +8,25 @@ import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
 import Typography from '@mui/material/Typography'
 
-import type { UserResponsePublic } from '../types/userResponse'
+import type { CollectionMember } from '../types/userResponse'
 import MemberAvatar from './MemberAvatar'
 
 type MembersDialogProps = {
 	open: boolean
-	members: UserResponsePublic[]
+	members: CollectionMember[]
 	ownerId: number | null
 	onClose: () => void
 }
 
 export default function MembersDialog({ open, members, ownerId, onClose }: MembersDialogProps) {
+
+	function resolveUserRole(user: CollectionMember): string {
+		if (user.id === ownerId) {
+			return 'owner | ' + user.user_role
+		}
+		return user.user_role
+	}
+
 	return (
 		<Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
 			<DialogTitle>Members ({members.length})</DialogTitle>
@@ -30,11 +38,9 @@ export default function MembersDialog({ open, members, ownerId, onClose }: Membe
 							<Typography noWrap sx={{ flex: 1, minWidth: 0 }}>
 								{member.username}
 							</Typography>
-							{member.id === ownerId && (
-								<Box component="span" sx={{ typography: 'caption', color: 'text.secondary' }}>
-									Owner
-								</Box>
-							)}
+							<Box component="span" sx={{ typography: 'caption', color: 'text.secondary' }}>
+								{resolveUserRole(member)}
+							</Box>
 						</ListItem>
 					))}
 				</List>

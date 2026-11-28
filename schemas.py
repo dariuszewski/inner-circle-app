@@ -86,6 +86,10 @@ class UserRetrievePublic(UserBase):
             return None
 
 
+class CollectionMember(UserRetrievePublic):
+    user_role: UserCollectionRole
+
+
 class UserRetrievePrivate(UserRetrievePublic):
     email: EmailStr
     is_verified: bool
@@ -223,7 +227,7 @@ class CollectionRetrieveDetailed(CollectionRetrieve):
     created_by_id: int | None
     created_by: UserRetrievePublic | None
     members_count: int
-    members: list[UserRetrievePublic] = Field(default_factory=list)
+    members: list[CollectionMember] = Field(default_factory=list)
     total_items: int
     page: int
     per_page: int

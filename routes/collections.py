@@ -29,6 +29,7 @@ from models import (
 )
 from schemas import (
     CollectionCreate,
+    CollectionMember,
     CollectionRetrieve,
     CollectionRetrieveDetailed,
     CollectionUpdate,
@@ -246,10 +247,17 @@ async def get_collection(
         else None
     )
     members = [
-        UserRetrievePublic.model_validate(membership.user)
+        CollectionMember(
+            id=membership.user.id,
+            username=membership.user.username,
+            created_at=membership.user.created_at,
+            profile_image=membership.user.profile_image,
+            user_role=membership.user_role,
+        )
         for membership in collection.collection_memberships
     ]
 
+    print("Retrieved collection members: %s", members)
     current_user_role = next(
         membership.user_role
         for membership in collection.collection_memberships

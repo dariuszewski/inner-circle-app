@@ -1,4 +1,4 @@
-import type { UserResponsePublic } from "./userResponse";
+import type { CollectionMember,UserResponsePublic } from "./userResponse";
 
 export type MediaRetrieve = {
   id: number;
@@ -53,6 +53,6 @@ export type CollectionDetailedRetrieve = CollectionRetrieve & {
   created_by: UserResponsePublic | null;
   current_user_role: 'moderator' | 'contributor';
   members_count: number;
-  members: UserResponsePublic[];
+  members: CollectionMember[];
   media: MediaRetrieve[]
 };
