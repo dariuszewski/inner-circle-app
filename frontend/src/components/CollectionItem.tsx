@@ -7,7 +7,8 @@ import Skeleton from '@mui/material/Skeleton'
 import { useProtectedMediaState } from '../hooks/useProtectedMedia'
 
 type CollectionItemProps = {
-	src: string
+	src: string | null
+	fallbackSrc?: string
 	alt?: string
 	mediaType?: string
 	onClick?: () => void
@@ -15,6 +16,7 @@ type CollectionItemProps = {
 
 export default function CollectionItem({
 	src,
+	fallbackSrc,
 	alt = '',
 	mediaType = 'image',
 	onClick,
@@ -23,8 +25,14 @@ export default function CollectionItem({
 	const { url: imageUrl, hasError } = useProtectedMediaState(
 		isVideo ? undefined : src,
 	)
+	const shouldUseFallback = !isVideo && (!src || hasError)
+	const { url: fallbackUrl, hasError: fallbackHasError } = useProtectedMediaState(
+		shouldUseFallback ? fallbackSrc : undefined,
+	)
+	const resolvedImageUrl = imageUrl ?? fallbackUrl
+	const failed = shouldUseFallback && (!fallbackSrc || fallbackHasError)
 
-	if (!isVideo && hasError) {
+	if (!isVideo && failed) {
 		return (
 			<Box
 				role="img"
@@ -43,7 +51,7 @@ export default function CollectionItem({
 		)
 	}
 
-	if (!isVideo && !imageUrl) {
+	if (!isVideo && !resolvedImageUrl) {
 		return (
 			<Skeleton
 				variant="rounded"
@@ -118,7 +126,7 @@ export default function CollectionItem({
 					<Box
 						className="collection-item-image"
 						component="img"
-						src={imageUrl ?? undefined}
+						src={resolvedImageUrl ?? undefined}
 						alt={alt}
 						sx={{
 							width: '100%',
