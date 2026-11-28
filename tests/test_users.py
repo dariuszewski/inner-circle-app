@@ -1289,6 +1289,44 @@ async def test_account_deletion_requires_authentication(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("expired", [False, True])
+async def test_demo_account_deletion_is_immediate(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    expired: bool,
+) -> None:
+    await client.post(
+        "/api/users/register",
+        json={
+            "username": f"delete_demo_{expired}",
+            "password": "StrongPass123!",
+            "password2": "StrongPass123!",
+        },
+    )
+    token = await login_user(client, f"delete_demo_{expired}", "StrongPass123!")
+    headers = auth_header(token["access_token"])
+    user = await db_session.scalar(
+        select(User).where(User.username == f"delete_demo_{expired}")
+    )
+    assert user is not None
+    if expired:
+        user.created_at = datetime.now(UTC) - timedelta(
+            days=settings.demo_allowed_days + 1
+        )
+        await db_session.commit()
+
+    email = AsyncMock()
+    monkeypatch.setattr(user_routes, "send_account_deletion_email", email)
+    response = await client.post("/api/users/account-deletion", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["detail"] == "Account deleted successfully."
+    assert await db_session.get(User, user.id) is None
+    email.assert_not_called()
+
+
+@pytest.mark.anyio
 async def test_verify_account_deletion_token_cannot_be_reused(
     client: AsyncClient,
 ) -> None:

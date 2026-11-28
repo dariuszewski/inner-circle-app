@@ -61,6 +61,7 @@ from utils.auth import (
     is_refresh_token_valid,
     verify_password,
 )
+from utils.collections import _leave_collection, bulk_delete_blobs_from_storage
 from utils.email import (
     send_account_deletion_email,
     send_demo_elevation_email,
@@ -84,6 +85,53 @@ RESET_REQUEST_DETAIL = (
 def frontend_token_link(path: str, token: str) -> str:
     base_url = settings.base_url.rstrip("/")
     return f"{base_url}/{path}#token={quote(token, safe='')}"
+
+
+async def _delete_user_account(
+    user: User,
+    db: AsyncSession,
+) -> tuple[list[str], str | None]:
+    collection_ids = list(
+        (
+            await db.scalars(
+                select(UserCollection.collection_id).where(
+                    UserCollection.user_id == user.id
+                )
+            )
+        ).all()
+    )
+    blob_names: list[str] = []
+    for collection_id in collection_ids:
+        blob_names.extend(
+            await _leave_collection(
+                collection_id,
+                db=db,
+                user_id=user.id,
+                keep_media=False,
+            )
+        )
+
+    profile_image = user.profile_image
+    await db.delete(user)
+    return blob_names, profile_image
+
+
+def _schedule_account_deletion(
+    background_tasks: BackgroundTasks,
+    collection_blob_names: list[str],
+    profile_image: str | None,
+) -> None:
+    if collection_blob_names:
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            collection_blob_names,
+        )
+    if profile_image:
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            [profile_image],
+            bucket=settings.storage_bucket_profile_pictures,
+        )
 
 
 @router.get("")
@@ -543,10 +591,18 @@ async def confirm_password_reset(
 async def request_account_deletion(
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[UserRetrievePrivate, Depends(get_current_active_user)],
+    current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
 ) -> VerificationRequestResponse:
     user = await db.get(User, current_user.id)
     assert user is not None
+
+    if user.user_role == UserRole.DEMO:
+        collection_blob_names, profile_image = await _delete_user_account(user, db)
+        await db.commit()
+        _schedule_account_deletion(
+            background_tasks, collection_blob_names, profile_image
+        )
+        return VerificationRequestResponse(detail="Account deleted successfully.")
 
     raw_token, token_hash, expires_at = create_verification_token()
 
@@ -633,10 +689,12 @@ async def verify_verification_token(
     elif verification.purpose == VerificationTokenPurpose.ACCOUNT_DELETION:
         user = await db.get(User, verification.user_id)
         assert user is not None
-        await db.delete(user)
-
+        collection_blob_names, profile_image = await _delete_user_account(user, db)
         verification.is_used = True
         await db.commit()
+        _schedule_account_deletion(
+            background_tasks, collection_blob_names, profile_image
+        )
         return {"detail": "Account deleted successfully."}
     else:
         # this code is unreachable in a normal app flow

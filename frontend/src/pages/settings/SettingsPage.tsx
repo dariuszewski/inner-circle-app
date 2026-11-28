@@ -56,6 +56,15 @@ export default function SettingsPage() {
     try {
       const response = await requestAccountDeletion(auth.accessToken)
       setConfirmOpen(false)
+      if (response.detail === 'Account deleted successfully.') {
+        try {
+          await auth.logoutUser()
+        } catch {
+          // logoutUser clears local auth state even when the server-side logout fails
+        }
+        navigate('/login', { replace: true })
+        return
+      }
       setDeletionResult({
         detail: response.detail,
       })

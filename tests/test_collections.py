@@ -18,13 +18,13 @@ from models import (
     UserCollection,
     UserCollectionRole,
 )
-from routes import collections as collection_routes
 from tests.conftest import (
     add_user_to_collection_members,
     auth_header,
     create_test_user,
     login_user,
 )
+from utils import collections as collection_utils
 from utils.invitations import hash_invitation_token
 
 
@@ -527,7 +527,7 @@ async def test_leave_collection_deletes_storage_keys_in_background(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
     response = await client.delete(
         f"/api/collections/leave-collection/{collection_id}",
         params={"keep_media": "false"},
@@ -536,7 +536,7 @@ async def test_leave_collection_deletes_storage_keys_in_background(
 
     assert response.status_code == 200
     mock_s3_client.delete_objects.assert_awaited_once_with(
-        Bucket=collection_routes.settings.storage_bucket_collections,
+        Bucket=collection_utils.settings.storage_bucket_collections,
         Delete={"Objects": [{"Key": blob_key}]},
     )
     remaining = (
@@ -595,7 +595,7 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
     response = await client.delete(
         f"/api/collections/leave-collection/{collection_id}", headers=headers
     )
@@ -604,7 +604,7 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
     assert await db_session.get(Collection, collection_id) is None
     mock_s3_client.delete_objects.assert_awaited_once()
     deleted = mock_s3_client.delete_objects.await_args.kwargs
-    assert deleted["Bucket"] == collection_routes.settings.storage_bucket_collections
+    assert deleted["Bucket"] == collection_utils.settings.storage_bucket_collections
     assert {item["Key"] for item in deleted["Delete"]["Objects"]} == {
         f"{collection_id}/mine.jpg",
         f"{collection_id}/former.jpg",
@@ -659,7 +659,7 @@ async def test_only_collection_owner_can_delete_collection(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
+    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
     response = await client.delete(
         f"/api/collections/delete-collection/{collection_id}",
         headers=moderator_headers,
@@ -675,7 +675,7 @@ async def test_only_collection_owner_can_delete_collection(
     assert response.status_code == 200
     assert await db_session.get(Collection, collection_id) is None
     mock_s3_client.delete_objects.assert_awaited_once_with(
-        Bucket=collection_routes.settings.storage_bucket_collections,
+        Bucket=collection_utils.settings.storage_bucket_collections,
         Delete={"Objects": [{"Key": f"{collection_id}/owner.jpg"}]},
     )
 
@@ -687,18 +687,18 @@ async def test_bulk_delete_reports_storage_errors(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_routes, "get_storage", fake_get_storage)
-    await collection_routes.bulk_delete_blobs_from_storage([])
+    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
+    await collection_utils.bulk_delete_blobs_from_storage([])
     mock_s3_client.delete_objects.assert_not_awaited()
 
     mock_s3_client.delete_objects.return_value = {
         "Errors": [{"Key": "0", "Code": "AccessDenied"}]
     }
     with pytest.raises(RuntimeError, match="AccessDenied"):
-        await collection_routes.bulk_delete_blobs_from_storage(["0", "1"])
+        await collection_utils.bulk_delete_blobs_from_storage(["0", "1"])
 
     mock_s3_client.delete_objects.assert_awaited_once_with(
-        Bucket=collection_routes.settings.storage_bucket_collections,
+        Bucket=collection_utils.settings.storage_bucket_collections,
         Delete={"Objects": [{"Key": "0"}, {"Key": "1"}]},
     )
 

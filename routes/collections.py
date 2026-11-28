@@ -1,4 +1,3 @@
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from math import ceil
 from typing import Annotated
@@ -16,7 +15,6 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from config import settings
 from database import get_db
 from models import (
     Collection,
@@ -39,10 +37,9 @@ from schemas import (
     UserRetrievePrivate,
     UserRetrievePublic,
 )
-from storage import get_storage
 from utils.auth import get_current_user
+from utils.collections import _leave_collection, bulk_delete_blobs_from_storage
 from utils.invitations import generate_invitation_token, hash_invitation_token
-from utils.logging_config import logger
 from utils.sorting import CollectionSort, MediaSort
 
 router = APIRouter(
@@ -486,26 +483,6 @@ async def accept_invitation(
     return {"message": "Invitation accepted successfully."}
 
 
-async def bulk_delete_blobs_from_storage(
-    blob_names: list[str],
-) -> None:
-    if not blob_names:
-        return
-
-    try:
-        async with asynccontextmanager(get_storage)() as s3:
-            result = await s3.delete_objects(
-                Bucket=settings.storage_bucket_collections,
-                Delete={"Objects": [{"Key": name} for name in blob_names]},
-            )
-        errors = result.get("Errors", [])
-        if errors:
-            raise RuntimeError(f"Failed to delete storage objects: {errors}")
-    except Exception:
-        logger.exception("Background blob deletion failed for keys: %s", blob_names)
-        raise
-
-
 @router.delete("/leave-collection/{collection_id}", status_code=status.HTTP_200_OK)
 async def leave_collection(
     collection_id: int,
@@ -534,69 +511,16 @@ async def leave_collection(
             detail="Collection not found or access denied.",
         )
 
-    # check if the current user is the last member of the collection
-    other_members_count = (
-        await db.execute(
-            select(func.count(UserCollection.user_id)).where(
-                UserCollection.collection_id == collection_id,
-                UserCollection.user_id != current_user.id,
-            )
-        )
-    ).scalar_one()
-    is_orphan = other_members_count == 0
+    # perform the leave collection logic and get the blob names to delete
+    blob_names = await _leave_collection(
+        collection_id, db, current_user.id, keep_media=keep_media
+    )
 
-    # check if the collection has any moderators
-    moderator_count = (
-        await db.execute(
-            select(func.count(UserCollection.user_id)).where(
-                UserCollection.collection_id == collection_id,
-                UserCollection.user_role == UserCollectionRole.MODERATOR,
-                UserCollection.user_id != current_user.id,
-            )
-        )
-    ).scalar_one()
-    has_moderators = moderator_count > 0
-
-    blob_names: list[str] = []
-    if is_orphan or not keep_media:
-        media_stmt = select(Media).where(Media.collection_id == collection_id)
-        if not is_orphan:
-            media_stmt = media_stmt.where(Media.uploaded_by_id == current_user.id)
-        media_items = (await db.scalars(media_stmt)).all()
-        blob_names = [f"{collection_id}/{media.file_path}" for media in media_items]
-        if not is_orphan:
-            for media_item in media_items:
-                await db.delete(media_item)
-
-    if not has_moderators and not is_orphan:
-        stmt = (
-            select(UserCollection)
-            .where(
-                UserCollection.collection_id == collection_id,
-                UserCollection.user_id != current_user.id,
-            )
-            .order_by(UserCollection.user_id)
-            .limit(1)
-        )
-        new_moderator = await db.scalar(stmt)
-        if new_moderator is None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Collection membership changed; please try again.",
-            )
-        new_moderator.user_role = UserCollectionRole.MODERATOR
-
+    # delete the user's membership from the collection
     await db.delete(user_collection)
-    if is_orphan:
-        collection = await db.get(Collection, collection_id)
-        if collection is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Collection not found or access denied.",
-            )
-        await db.delete(collection)
     await db.commit()
 
+    # schedule the deletion of blobs from storage if there are any
     if blob_names:
         background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
 
