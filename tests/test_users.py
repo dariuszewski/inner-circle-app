@@ -560,8 +560,7 @@ async def test_update_user(
         },
         headers=headers,
     )
-    print(response.status_code)
-    print(response.json())
+
     assert response.status_code == 200
 
     mock_s3_client.put_object.assert_awaited_once()

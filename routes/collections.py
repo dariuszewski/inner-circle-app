@@ -258,7 +258,6 @@ async def get_collection(
         for membership in collection.collection_memberships
     ]
 
-    print("Retrieved collection members: %s", members)
     current_user_role = next(
         membership.user_role
         for membership in collection.collection_memberships

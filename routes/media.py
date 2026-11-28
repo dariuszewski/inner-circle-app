@@ -50,8 +50,6 @@ async def get_media_object(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
 
-    print(current_user)
-
     # check if the user has access to the collection
     stmt = select(Collection).where(
         Collection.id == collection_id,
@@ -99,8 +97,6 @@ async def get_media_thumbnail(
     s3: Annotated[AioBaseClient, Depends(get_storage)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
-
-    print(current_user)
 
     # check if the user has access to the collection
     stmt = select(Collection).where(
