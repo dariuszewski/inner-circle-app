@@ -26,7 +26,6 @@ from routes.collections import router as collection_router
 from routes.media import router as media_router
 from routes.users import router as user_router
 from schemas import UserRetrievePrivate
-from storage import ensure_bucket
 from utils.auth import get_current_user
 from utils.bootstrap import ensure_superuser
 from utils.email import send_test_email
@@ -35,12 +34,12 @@ from utils.logging_config import logger, request_id_context
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    for bucket_name in (
-        settings.storage_bucket_profile_pictures,
-        settings.storage_bucket_collections,
-        settings.storage_bucket_thumbnails,
-    ):
-        await ensure_bucket(bucket_name)
+    # for bucket_name in (
+    #     settings.storage_bucket_profile_pictures,
+    #     settings.storage_bucket_collections,
+    #     settings.storage_bucket_thumbnails,
+    # ):
+    #     await ensure_bucket(bucket_name)
 
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

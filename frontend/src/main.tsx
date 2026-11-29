@@ -23,6 +23,9 @@ import NotFoundPage from './pages/NotFoundPage.tsx';
 import VerifyEmailLinkPage from './pages/verification/VerifyEmailLinkPage.tsx';
 import { AuthProvider } from './providers/AuthContextProvider.tsx';
 
+// rarely visited pages loaded when needed
+const LegalPage = lazy(() => import('./pages/LegalPage.tsx'));
+
 // auth routes loaded when needed
 const CheckEmailPage = lazy(() => import('./pages/auth/CheckEmailPage.tsx'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage.tsx'));
@@ -54,6 +57,11 @@ const router = createBrowserRouter([
         // Email links must work for guests and authenticated users.
         path: '/verify',
         element: <VerifyEmailLinkPage />,
+      },
+      {
+        // public, so people can read it before registering
+        path: '/legal',
+        element: <LegalPage />,
       },
       {
         Component: GuestLayout,

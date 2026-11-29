@@ -3,6 +3,7 @@ import AlternateEmailIcon from '@mui/icons-material/AlternateEmail'
 import BadgeIcon from '@mui/icons-material/Badge'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
+import GavelIcon from '@mui/icons-material/Gavel'
 import PasswordIcon from '@mui/icons-material/Password'
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser'
 import {
@@ -149,6 +150,13 @@ export default function SettingsPage() {
               <ChevronRightIcon fontSize="small" color="action" />
             </ListItemButton>
           )}
+          <ListItemButton onClick={() => navigate('/legal')}>
+            <ListItemIcon>
+              <GavelIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Privacy &amp; Terms</ListItemText>
+            <ChevronRightIcon fontSize="small" color="action" />
+          </ListItemButton>
         </List>
       </Paper>
 

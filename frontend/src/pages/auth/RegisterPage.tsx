@@ -1,4 +1,4 @@
-import { Box, Button, Divider,Link, TextField, Typography } from '@mui/material'
+import { Box, Button, Checkbox, Divider, FormControlLabel, Link, TextField, Typography } from '@mui/material'
 import type { SubmitEventHandler } from 'react'
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
@@ -58,6 +58,19 @@ export default function RegisterPage() {
         <TextField id="username" label="Username" name="username" variant="outlined" required />
         <TextField id="password" label="Password" name="password" type="password" variant="outlined" required />
         <TextField id="confirm-password" label="Confirm Password" name="confirm-password" type="password" variant="outlined" required />
+
+        <FormControlLabel
+          control={<Checkbox name="accept-terms" size="small" required />}
+          sx={{ textAlign: 'left', alignItems: 'flex-start', mr: 0, '& .MuiCheckbox-root': { pt: 0.25 } }}
+          label={
+            <Typography variant="body2" component="span">
+              I have read and agree to the{' '}
+              <Link component={RouterLink} to="/legal" target="_blank" rel="noopener">
+                Terms and Privacy Policy
+              </Link>
+            </Typography>
+          }
+        />
 
         <Divider sx={{ my: 1 }} />
         <Typography variant="body1">
