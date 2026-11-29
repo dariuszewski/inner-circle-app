@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 
+import LoadingScreen from "../components/LoadingScreen";
 import { useAuth } from "../providers/useAuth";
 
 export default function GuestLayout() {
@@ -7,7 +8,7 @@ export default function GuestLayout() {
   const location = useLocation();
 
   if (isLoading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (user) {

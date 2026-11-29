@@ -25,8 +25,8 @@ export default defineConfig({
         name: 'Inner Circle',
         short_name: 'InnerCircle',
         description: 'Inner Circle Application',
-        theme_color: '#1976d2',
-        background_color: '#ffffff',
+        theme_color: '#242424',
+        background_color: '#242424',
         display: 'standalone',
         icons: [
           {

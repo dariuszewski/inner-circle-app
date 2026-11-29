@@ -4,6 +4,7 @@ import { AppBar, Box, Container, Divider, IconButton, Paper, Toolbar, Typography
 import { Navigate,Outlet,useNavigate } from 'react-router'
 
 import innerCircleLogo from '../assets/logo.svg'
+import LoadingScreen from '../components/LoadingScreen'
 import { useAuth } from '../providers/useAuth'
 
 export default function AppLayout() {
@@ -15,7 +16,7 @@ export default function AppLayout() {
   } = useAuth();
 
   if (isLoading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!user) {

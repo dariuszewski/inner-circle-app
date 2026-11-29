@@ -1,7 +1,6 @@
 import '@fontsource/saira/400.css';
 import '@fontsource/saira/700.css';
 
-import Box from '@mui/material/Box';
 import CssBaseline from '@mui/material/CssBaseline';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { StrictMode } from 'react';
@@ -10,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
-import AnimatedLogo from './components/AnimatedLogo.tsx';
+import LoadingScreen from './components/LoadingScreen.tsx';
 import AppLayout from './layouts/AppLayout.tsx';
 import GuestLayout from './layouts/GuestLayout.tsx';
 import RootLayout from './layouts/RootLayout.tsx';
@@ -42,7 +41,7 @@ const UpdateProfilePage = lazy(() => import('./pages/settings/UpdateProfilePage.
 const router = createBrowserRouter([
   {
     Component: RootLayout,
-    hydrateFallbackElement: <div />,
+    hydrateFallbackElement: <LoadingScreen />,
     children: [
       {
         path: '/invite/:token',
@@ -65,7 +64,7 @@ const router = createBrowserRouter([
       },
       {
         Component: GuestLayout,
-        hydrateFallbackElement: <div />,
+        hydrateFallbackElement: <LoadingScreen />,
         children: [
           {
             path: '/',
@@ -194,20 +193,7 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <AuthProvider>
-        <Suspense
-          fallback={
-            <Box
-              sx={{
-                minHeight: '100dvh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <AnimatedLogo />
-            </Box>
-          }
-        >
+        <Suspense fallback={<LoadingScreen />}>
           <RouterProvider router={router} />
         </Suspense>
       </AuthProvider>
