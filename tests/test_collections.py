@@ -18,14 +18,28 @@ from models import (
     UserCollection,
     UserCollectionRole,
 )
+from routes import collections as collection_routes
+from services.exceptions import CollectionMembershipChangedError
+from tasks import storage as storage_tasks
 from tests.conftest import (
     add_user_to_collection_members,
     auth_header,
     create_test_user,
     login_user,
 )
-from utils import collections as collection_utils
 from utils.invitations import hash_invitation_token
+
+
+@pytest.fixture(autouse=True)
+def stub_thumbnail_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    from routes import media as media_routes
+
+    async def ignore_thumbnails(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(
+        media_routes, "bulk_create_and_upload_thumbnails", ignore_thumbnails
+    )
 
 
 @pytest.mark.anyio
@@ -137,7 +151,7 @@ async def test_get_collection_media_counts(
 
 
 @pytest.mark.anyio
-async def test_create_collection(client: AsyncClient) -> None:
+async def test_create_collection(client: AsyncClient, db_session: AsyncSession) -> None:
     # Create a test user
     user = await create_test_user(
         client,
@@ -156,8 +170,14 @@ async def test_create_collection(client: AsyncClient) -> None:
     assert response.status_code == 201
     assert response.json()["name"] == "Test Collection"
 
-    # assert collection is retrieved by id
     collection_id = response.json()["id"]
+    collection = await db_session.get(Collection, collection_id)
+    assert collection is not None
+    membership = await db_session.get(UserCollection, (user["id"], collection_id))
+    assert membership is not None
+    assert membership.user_role == UserCollectionRole.MODERATOR
+
+    # assert collection is retrieved by id
     response = await client.get(f"/api/collections/{collection_id}", headers=headers)
     assert response.status_code == 200
     assert response.json()["name"] == "Test Collection"
@@ -258,11 +278,12 @@ async def test_get_detailed_collection(
     response = await client.get("/api/collections/9999", headers=headers)
     assert response.status_code == 400
 
-    # Assert that updating bad collection returns 400
+    # Assert that updating a missing collection returns 404
     response = await client.put(
         "/api/collections/9999", json={"name": "Updated Name"}, headers=headers
     )
-    assert response.status_code == 400
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Collection not found."
 
 
 @pytest.mark.anyio
@@ -329,10 +350,28 @@ async def test_collection_update_requires_moderator_membership(
 
     response = await client.put(
         f"/api/collections/{collection_id}",
+        json={"description": None, "cover_image_id": None},
+        headers=moderator_headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["description"] is None
+    assert response.json()["cover_image"] is None
+
+    response = await client.put(
+        f"/api/collections/{collection_id}",
+        json={"cover_image_id": media_id + 1},
+        headers=moderator_headers,
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Cover image must belong to this collection."
+
+    response = await client.put(
+        f"/api/collections/{collection_id}",
         json={"name": "Forbidden"},
         headers=owner_headers,
     )
-    assert response.status_code == 400
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Access denied."
     await db_session.delete(owner_membership)
     await db_session.commit()
     response = await client.put(
@@ -340,7 +379,8 @@ async def test_collection_update_requires_moderator_membership(
         json={"name": "Forbidden"},
         headers=owner_headers,
     )
-    assert response.status_code == 400
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Access denied."
 
 
 @pytest.mark.anyio
@@ -423,14 +463,88 @@ async def test_invitation_acceptance_leave_collection(
         f"/api/collections/leave-collection/{collection_response.json()['id']}",
         headers=headers,
     )
-    assert response.status_code == 400
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Access denied."
+
+    # Assert that leaving a missing collection returns 404
+    response = await client.delete(
+        "/api/collections/leave-collection/9999",
+        headers=headers,
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Collection not found."
 
     # Assert that the passive user cannot create an invitation link after leaving
     response = await client.post(
         f"/api/collections/create-invitation/{collection_response.json()['id']}",
         headers=headers,
     )
-    assert response.status_code == 400
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Access denied."
+
+
+@pytest.mark.anyio
+async def test_invitation_can_be_shared_and_reused_by_same_user(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await create_test_user(
+        client,
+        username="shared_invite_owner",
+        email="shared_invite_owner@example.com",
+        password="StrongPass123!",
+    )
+    first_guest = await create_test_user(
+        client,
+        username="shared_invite_first",
+        email="shared_invite_first@example.com",
+        password="StrongPass123!",
+    )
+    second_guest = await create_test_user(
+        client,
+        username="shared_invite_second",
+        email="shared_invite_second@example.com",
+        password="StrongPass123!",
+    )
+    owner_token = await login_user(client, owner["username"], "StrongPass123!")
+    collection_response = await client.post(
+        "/api/collections",
+        json={"name": "Shared invitation"},
+        headers=auth_header(owner_token["access_token"]),
+    )
+    collection_id = collection_response.json()["id"]
+    invitation_response = await client.post(
+        f"/api/collections/create-invitation/{collection_id}",
+        headers=auth_header(owner_token["access_token"]),
+    )
+    invitation_token = invitation_response.json()["invitation_token"]
+
+    for guest in (first_guest, second_guest):
+        guest_token = await login_user(client, guest["username"], "StrongPass123!")
+        response = await client.put(
+            f"/api/collections/accept-invitation/{invitation_token}",
+            headers=auth_header(guest_token["access_token"]),
+        )
+        assert response.status_code == 200
+
+    first_guest_token = await login_user(
+        client, first_guest["username"], "StrongPass123!"
+    )
+    response = await client.put(
+        f"/api/collections/accept-invitation/{invitation_token}",
+        headers=auth_header(first_guest_token["access_token"]),
+    )
+    assert response.status_code == 200
+
+    memberships = (
+        await db_session.scalars(
+            select(UserCollection).where(UserCollection.collection_id == collection_id)
+        )
+    ).all()
+    assert {membership.user_id for membership in memberships} == {
+        owner["id"],
+        first_guest["id"],
+        second_guest["id"],
+    }
 
 
 @pytest.mark.anyio
@@ -476,6 +590,38 @@ async def test_leave_collection_with_multiple_other_members(
     assert (
         sum(member.user_role == UserCollectionRole.MODERATOR for member in memberships)
         == 1
+    )
+
+
+@pytest.mark.anyio
+async def test_leave_collection_maps_membership_change_to_conflict(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await create_test_user(
+        client,
+        username="conflict_user",
+        email="conflict_user@example.com",
+        password="StrongPass123!",
+    )
+    token = await login_user(client, user["username"], "StrongPass123!")
+    headers = auth_header(token["access_token"])
+
+    async def raise_membership_changed(*_args: object, **_kwargs: object) -> list[str]:
+        raise CollectionMembershipChangedError(123)
+
+    monkeypatch.setattr(
+        collection_routes.collections_service,
+        "leave_collection_and_list_blob_names",
+        raise_membership_changed,
+    )
+
+    response = await client.delete(
+        "/api/collections/leave-collection/123", headers=headers
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Collection membership changed; please try again."
     )
 
 
@@ -527,7 +673,7 @@ async def test_leave_collection_deletes_storage_keys_in_background(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
+    monkeypatch.setattr(storage_tasks, "get_storage", fake_get_storage)
     response = await client.delete(
         f"/api/collections/leave-collection/{collection_id}",
         params={"keep_media": "false"},
@@ -537,11 +683,11 @@ async def test_leave_collection_deletes_storage_keys_in_background(
     assert response.status_code == 200
     assert mock_s3_client.delete_objects.await_count == 2
     mock_s3_client.delete_objects.assert_any_await(
-        Bucket=collection_utils.settings.storage_bucket_collections,
+        Bucket=storage_tasks.settings.storage_bucket_collections,
         Delete={"Objects": [{"Key": blob_key}]},
     )
     mock_s3_client.delete_objects.assert_any_await(
-        Bucket=collection_utils.settings.storage_bucket_thumbnails,
+        Bucket=storage_tasks.settings.storage_bucket_thumbnails,
         Delete={"Objects": [{"Key": blob_key}]},
     )
     remaining = (
@@ -600,7 +746,7 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
+    monkeypatch.setattr(storage_tasks, "get_storage", fake_get_storage)
     response = await client.delete(
         f"/api/collections/leave-collection/{collection_id}", headers=headers
     )
@@ -619,8 +765,8 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
         f"{collection_id}/former.jpg",
     }
     assert deleted_keys == {
-        collection_utils.settings.storage_bucket_collections: expected_keys,
-        collection_utils.settings.storage_bucket_thumbnails: expected_keys,
+        storage_tasks.settings.storage_bucket_collections: expected_keys,
+        storage_tasks.settings.storage_bucket_thumbnails: expected_keys,
     }
 
 
@@ -672,7 +818,7 @@ async def test_only_collection_owner_can_delete_collection(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
+    monkeypatch.setattr(storage_tasks, "get_storage", fake_get_storage)
     response = await client.delete(
         f"/api/collections/delete-collection/{collection_id}",
         headers=moderator_headers,
@@ -682,6 +828,13 @@ async def test_only_collection_owner_can_delete_collection(
     mock_s3_client.delete_objects.assert_not_awaited()
 
     response = await client.delete(
+        "/api/collections/delete-collection/9999",
+        headers=owner_headers,
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Collection not found."
+
+    response = await client.delete(
         f"/api/collections/delete-collection/{collection_id}",
         headers=owner_headers,
     )
@@ -689,11 +842,11 @@ async def test_only_collection_owner_can_delete_collection(
     assert await db_session.get(Collection, collection_id) is None
     assert mock_s3_client.delete_objects.await_count == 2
     mock_s3_client.delete_objects.assert_any_await(
-        Bucket=collection_utils.settings.storage_bucket_collections,
+        Bucket=storage_tasks.settings.storage_bucket_collections,
         Delete={"Objects": [{"Key": f"{collection_id}/owner.jpg"}]},
     )
     mock_s3_client.delete_objects.assert_any_await(
-        Bucket=collection_utils.settings.storage_bucket_thumbnails,
+        Bucket=storage_tasks.settings.storage_bucket_thumbnails,
         Delete={"Objects": [{"Key": f"{collection_id}/owner.jpg"}]},
     )
 
@@ -705,18 +858,18 @@ async def test_bulk_delete_reports_storage_errors(
     async def fake_get_storage() -> AsyncGenerator[AsyncMock, None]:
         yield mock_s3_client
 
-    monkeypatch.setattr(collection_utils, "get_storage", fake_get_storage)
-    await collection_utils.bulk_delete_blobs_from_storage([])
+    monkeypatch.setattr(storage_tasks, "get_storage", fake_get_storage)
+    await storage_tasks.bulk_delete_blobs_from_storage([])
     mock_s3_client.delete_objects.assert_not_awaited()
 
     mock_s3_client.delete_objects.return_value = {
         "Errors": [{"Key": "0", "Code": "AccessDenied"}]
     }
     with pytest.raises(RuntimeError, match="AccessDenied"):
-        await collection_utils.bulk_delete_blobs_from_storage(["0", "1"])
+        await storage_tasks.bulk_delete_blobs_from_storage(["0", "1"])
 
     mock_s3_client.delete_objects.assert_awaited_once_with(
-        Bucket=collection_utils.settings.storage_bucket_collections,
+        Bucket=storage_tasks.settings.storage_bucket_collections,
         Delete={"Objects": [{"Key": "0"}, {"Key": "1"}]},
     )
 

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from math import ceil
 from typing import Annotated
 
@@ -15,18 +15,17 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+import services.collections as collections_service
 from config import settings
 from database import get_db
 from models import (
     Collection,
-    CollectionInvitation,
     Comment,
     Media,
     MediaType,
     Reaction,
     User,
     UserCollection,
-    UserCollectionRole,
 )
 from schemas import (
     CollectionCreate,
@@ -39,9 +38,15 @@ from schemas import (
     UserRetrievePrivate,
     UserRetrievePublic,
 )
+from services.exceptions import (
+    CollectionAccessDeniedError,
+    CollectionMembershipChangedError,
+    CollectionNotFoundError,
+    InvalidCollectionCoverError,
+    InvalidCollectionInvitationError,
+)
+from tasks.storage import bulk_delete_blobs_from_storage
 from utils.auth import get_current_user
-from utils.collections import _leave_collection, bulk_delete_blobs_from_storage
-from utils.invitations import generate_invitation_token, hash_invitation_token
 from utils.sorting import CollectionSort, MediaSort
 
 router = APIRouter(
@@ -349,25 +354,11 @@ async def create_collection(
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
     create_collection: Annotated[CollectionCreate, Body()],
 ) -> CollectionRetrieve:
-    new_collection = Collection(
-        name=create_collection.name,
-        description=create_collection.description,
+    new_collection = await collections_service.create_collection(
+        db=db,
+        data=create_collection,
         created_by_id=current_user.id,
     )
-    db.add(new_collection)
-    await db.commit()
-    await db.refresh(new_collection)
-
-    # Add the current user as a member of the new collection
-    user_collection = UserCollection(
-        collection_id=new_collection.id,
-        user_id=current_user.id,
-        user_role=UserCollectionRole.MODERATOR,
-    )
-    db.add(user_collection)
-    await db.commit()
-    await db.refresh(new_collection)
-
     return CollectionRetrieve.model_validate(new_collection)
 
 
@@ -378,47 +369,19 @@ async def update_collection(
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
     update_collection: Annotated[CollectionUpdate, Body()],
 ) -> CollectionRetrieve:
-    stmt = (
-        select(Collection)
-        .join(UserCollection, UserCollection.collection_id == Collection.id)
-        .where(
-            Collection.id == collection_id,
-            UserCollection.user_id == current_user.id,
-            UserCollection.user_role == UserCollectionRole.MODERATOR,
+    try:
+        collection = await collections_service.update_collection(
+            db=db,
+            collection_id=collection_id,
+            current_user_id=current_user.id,
+            data=update_collection,
         )
-        .options(selectinload(Collection.cover_image).selectinload(Media.uploaded_by))
-    )
-    result = await db.execute(stmt)
-    collection = result.scalar_one_or_none()
-
-    if collection is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Collection not found or access denied.",
-        )
-
-    if update_collection.cover_image_id is not None:
-        cover_exists = await db.scalar(
-            select(Media.id).where(
-                Media.id == update_collection.cover_image_id,
-                Media.collection_id == collection_id,
-            )
-        )
-        if cover_exists is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cover image must belong to this collection.",
-            )
-
-    collection.name = update_collection.name or collection.name
-    if "description" in update_collection.model_fields_set:
-        collection.description = update_collection.description
-    collection.cover_image_id = (
-        update_collection.cover_image_id or collection.cover_image_id
-    )
-
-    await db.commit()
-    await db.refresh(collection)
+    except CollectionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CollectionAccessDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except InvalidCollectionCoverError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return CollectionRetrieve.model_validate(collection)
 
@@ -430,28 +393,14 @@ async def post_create_invitation(
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
 ) -> dict[str, str]:
 
-    stmt = select(UserCollection).where(
-        UserCollection.collection_id == collection_id,
-        UserCollection.user_id == current_user.id,
-    )
-    result = await db.execute(stmt)
-    user_collection = result.scalar_one_or_none()
-
-    if user_collection is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Collection not found or access denied.",
+    try:
+        raw_token = await collections_service.create_invitation(
+            collection_id=collection_id,
+            db=db,
+            current_user_id=current_user.id,
         )
-
-    raw_token, token_hash = generate_invitation_token()
-
-    new_invitation = CollectionInvitation(
-        collection_id=collection_id,
-        token_hash=token_hash,
-    )
-    db.add(new_invitation)
-    await db.commit()
-    await db.refresh(new_invitation)
+    except CollectionAccessDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     return {"invitation_token": raw_token}
 
@@ -463,30 +412,14 @@ async def accept_invitation(
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
 ) -> dict[str, str]:
 
-    token_hash = hash_invitation_token(token)
-
-    stmt = select(CollectionInvitation).where(
-        CollectionInvitation.token_hash == token_hash,
-        CollectionInvitation.valid_until > datetime.now(UTC),
-    )
-    result = await db.execute(stmt)
-    invitation = result.scalar_one_or_none()
-
-    if invitation is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired invitation token.",
+    try:
+        await collections_service.accept_invitation(
+            db=db,
+            current_user_id=current_user.id,
+            raw_token=token,
         )
-
-    user_collection = UserCollection(
-        collection_id=invitation.collection_id,
-        user_id=current_user.id,
-        user_role=UserCollectionRole.CONTRIBUTOR,
-    )
-    db.add(user_collection)
-
-    await db.commit()
-    await db.refresh(user_collection)
+    except InvalidCollectionInvitationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return {"message": "Invitation accepted successfully."}
 
@@ -505,37 +438,29 @@ async def leave_collection(
     - If after the deletion there will be no mods left, promote a remaining member.
     """
 
-    # Check if the user is eligible to perform this action
-    stmt = select(UserCollection).where(
-        UserCollection.collection_id == collection_id,
-        UserCollection.user_id == current_user.id,
-    )
-    result = await db.execute(stmt)
-    user_collection = result.scalar_one_or_none()
-
-    if user_collection is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Collection not found or access denied.",
+    try:
+        # perform the leave collection logic and get the blob names to delete
+        blob_names = await collections_service.leave_collection_and_list_blob_names(
+            collection_id, db, current_user.id, keep_media=keep_media
         )
-
-    # perform the leave collection logic and get the blob names to delete
-    blob_names = await _leave_collection(
-        collection_id, db, current_user.id, keep_media=keep_media
-    )
-
-    # delete the user's membership from the collection
-    await db.delete(user_collection)
-    await db.commit()
-
-    # schedule the deletion of blobs from storage if there are any
-    if blob_names:
-        background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
-        background_tasks.add_task(
-            bulk_delete_blobs_from_storage,
-            blob_names,
-            bucket=settings.storage_bucket_thumbnails,
-        )
+        # schedule the deletion of blobs from storage if there are any
+        if blob_names:
+            background_tasks.add_task(
+                bulk_delete_blobs_from_storage,
+                blob_names,
+                bucket=settings.storage_bucket_collections,
+            )
+            background_tasks.add_task(
+                bulk_delete_blobs_from_storage,
+                blob_names,
+                bucket=settings.storage_bucket_thumbnails,
+            )
+    except CollectionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CollectionAccessDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except CollectionMembershipChangedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return {"message": "Successfully left the collection."}
 
@@ -547,29 +472,24 @@ async def delete_collection(
     background_tasks: BackgroundTasks,
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
 ) -> dict[str, str]:
-    collection = await db.get(Collection, collection_id)
-    if collection is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Collection not found or access denied.",
+    try:
+        blob_names = await collections_service.delete_collection_and_list_blob_names(
+            collection_id, db, current_user.id
         )
-    if collection.created_by_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to delete this collection.",
-        )
-    # Retrieve all media items associated with the collection
-    media_stmt = select(Media).where(Media.collection_id == collection_id)
-    media_items = (await db.scalars(media_stmt)).all()
-    blob_names = [f"{collection_id}/{media.file_path}" for media in media_items]
+        if blob_names:
+            background_tasks.add_task(
+                bulk_delete_blobs_from_storage,
+                blob_names,
+                bucket=settings.storage_bucket_collections,
+            )
+            background_tasks.add_task(
+                bulk_delete_blobs_from_storage,
+                blob_names,
+                bucket=settings.storage_bucket_thumbnails,
+            )
+    except CollectionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CollectionAccessDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
-    await db.delete(collection)
-    await db.commit()
-    if blob_names:
-        background_tasks.add_task(bulk_delete_blobs_from_storage, blob_names)
-        background_tasks.add_task(
-            bulk_delete_blobs_from_storage,
-            blob_names,
-            bucket=settings.storage_bucket_thumbnails,
-        )
     return {"message": "Successfully deleted the collection."}

@@ -7,6 +7,18 @@ from models import UserCollection, UserCollectionRole
 from tests.conftest import auth_header, create_test_user, login_user
 
 
+@pytest.fixture(autouse=True)
+def stub_thumbnail_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    from routes import media as media_routes
+
+    async def ignore_thumbnails(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(
+        media_routes, "bulk_create_and_upload_thumbnails", ignore_thumbnails
+    )
+
+
 @pytest.mark.anyio
 async def test_upload_and_retrieve_media(
     client: AsyncClient, db_session: AsyncSession
@@ -62,6 +74,9 @@ async def test_upload_and_retrieve_media(
     # Assert 400 if media not found or user doesn't have access
     bad_retrieve_response = await client.get("/api/media/9999", headers=headers)
     assert bad_retrieve_response.status_code == 400
+    assert bad_retrieve_response.json()["detail"] == (
+        "Media not found or access denied."
+    )
 
     # Assert user can delete media
     delete_response = await client.delete(f"/api/media/{media_id}", headers=headers)
@@ -201,17 +216,16 @@ async def test_comment_and_reactions(
     assert comment["created_at"]
     assert comment["author"]["username"] == user["username"]
     assert "profile_image_url" in comment["author"]
-    assert retrieve_response.json()["reactions"][0]["type"] == "like"
+    reaction = retrieve_response.json()["reactions"][0]
+    assert reaction["type"] == "like"
 
     # Assert that user can delete their comment and reaction
-    comment_id = 1
     delete_comment_response = await client.delete(
-        f"/api/media/comment/{comment_id}", headers=headers
+        f"/api/media/comment/{comment['id']}", headers=headers
     )
     assert delete_comment_response.status_code == 204
-    reaction_id = 1
     delete_reaction_response = await client.delete(
-        f"/api/media/react/{reaction_id}", headers=headers
+        f"/api/media/react/{media_id}", headers=headers
     )
     assert delete_reaction_response.status_code == 204
 
@@ -228,10 +242,16 @@ async def test_comment_and_reactions(
         "/api/media/comment/9999", headers=headers
     )
     assert bad_delete_comment_response.status_code == 400
+    assert bad_delete_comment_response.json()["detail"] == (
+        "Comment not found or access denied."
+    )
     bad_delete_reaction_response = await client.delete(
         "/api/media/react/9999", headers=headers
     )
     assert bad_delete_reaction_response.status_code == 400
+    assert bad_delete_reaction_response.json()["detail"] == (
+        "Reaction not found or access denied."
+    )
 
 
 @pytest.mark.anyio
@@ -284,6 +304,7 @@ async def test_comment_and_reaction_access_control(
         headers=headers2,
     )
     assert comment_response.status_code == 400
+    assert comment_response.json()["detail"] == "Media not found or access denied."
 
     # Assert that user2 cannot react to user1's media
     reaction_response = await client.post(
@@ -292,6 +313,7 @@ async def test_comment_and_reaction_access_control(
         headers=headers2,
     )
     assert reaction_response.status_code == 400
+    assert reaction_response.json()["detail"] == "Media not found or access denied."
 
     # Add user2 to the collection and verify only the comment author can delete.
     db_session.add(
@@ -316,6 +338,9 @@ async def test_comment_and_reaction_access_control(
         f"/api/media/comment/{comment_id}", headers=headers2
     )
     assert member_delete_response.status_code == 400
+    assert member_delete_response.json()["detail"] == (
+        "Comment not found or access denied."
+    )
 
     author_delete_response = await client.delete(
         f"/api/media/comment/{comment_id}", headers=headers1

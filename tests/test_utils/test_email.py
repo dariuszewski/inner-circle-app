@@ -1,4 +1,4 @@
-from utils.email import render_email_parts, render_email_template
+from tasks.email import render_email_parts, render_email_template
 
 
 def test_render_test_email_includes_and_escapes_request_data() -> None:

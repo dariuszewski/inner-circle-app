@@ -23,6 +23,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import services.collections as collections_service
 from config import settings
 from database import get_db
 from models import (
@@ -48,6 +49,17 @@ from schemas import (
     VerificationTokenRequest,
 )
 from storage import get_storage
+from tasks.email import (
+    send_account_deletion_email,
+    send_demo_elevation_email,
+    send_email_change_notice,
+    send_email_change_verification_email,
+    send_password_changed_email,
+    send_password_reset_email,
+    send_registration_verification_email,
+    send_welcome_email,
+)
+from tasks.storage import bulk_delete_blobs_from_storage
 from utils.auth import (
     create_access_token,
     create_refresh_token,
@@ -60,17 +72,6 @@ from utils.auth import (
     invalidate_refresh_token_family,
     is_refresh_token_valid,
     verify_password,
-)
-from utils.collections import _leave_collection, bulk_delete_blobs_from_storage
-from utils.email import (
-    send_account_deletion_email,
-    send_demo_elevation_email,
-    send_email_change_notice,
-    send_email_change_verification_email,
-    send_password_changed_email,
-    send_password_reset_email,
-    send_registration_verification_email,
-    send_welcome_email,
 )
 from utils.logging_config import logger
 from utils.media import get_media_type, get_upload_file_size
@@ -103,11 +104,12 @@ async def _delete_user_account(
     blob_names: list[str] = []
     for collection_id in collection_ids:
         blob_names.extend(
-            await _leave_collection(
+            await collections_service.leave_collection_and_list_blob_names(
                 collection_id,
                 db=db,
-                user_id=user.id,
+                current_user_id=user.id,
                 keep_media=False,
+                commit=False,
             )
         )
 
@@ -278,11 +280,12 @@ async def create_user(
         user_role=user_role,
     )
     db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
+    await db.flush()
 
     # demo accounts are exempt from verification, so no token/link is needed
     if user_role == UserRole.DEMO:
+        await db.commit()
+        await db.refresh(new_user)
         return VerificationRequestResponse(
             detail="Successfully registered as a demo user."
         )

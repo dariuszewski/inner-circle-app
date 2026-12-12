@@ -26,14 +26,16 @@ from routes.collections import router as collection_router
 from routes.media import router as media_router
 from routes.users import router as user_router
 from schemas import UserRetrievePrivate
+from tasks.email import send_test_email
 from utils.auth import get_current_user
 from utils.bootstrap import ensure_superuser
-from utils.email import send_test_email
 from utils.logging_config import logger, request_id_context
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+
+    # local helper
     # for bucket_name in (
     #     settings.storage_bucket_profile_pictures,
     #     settings.storage_bucket_collections,
@@ -159,5 +161,3 @@ else:
     @app.get("/")
     async def read_root_fallback() -> dict:
         return {"message": "Hello, World!"}
-
-# trigger deployment of the FastAPI application
