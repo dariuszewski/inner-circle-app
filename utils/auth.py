@@ -2,21 +2,15 @@ import hashlib
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
-from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from database import get_db
 from models import RefreshToken, User, UserRole
 from schemas import UserRetrievePrivate
 
 password_hash = PasswordHash.recommended()
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/users/token")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -152,62 +146,3 @@ def verify_access_token(token: str) -> dict | None:
         return None
     except jwt.InvalidTokenError:
         return None
-
-
-async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> UserRetrievePrivate:
-    payload = verify_access_token(token)
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    subject = payload.get("sub")
-    if subject is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    try:
-        user_id = int(subject)
-    except (TypeError, ValueError):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from None
-
-    user = await db.get(User, user_id)
-
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User no longer exists",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # demo accounts are exempt from email verification
-    if user.user_role != UserRole.DEMO and not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is not verified.",
-        )
-
-    return UserRetrievePrivate.model_validate(user)
-
-
-async def get_current_active_user(
-    current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
-) -> UserRetrievePrivate:
-    # kept separate from get_current_user so endpoints like updating one's own
-    # account remain reachable for demo users after their trial has expired
-    if is_demo_account_expired(current_user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Demo account access has expired.",
-        )
-    return current_user

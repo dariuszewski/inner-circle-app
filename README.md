@@ -133,6 +133,9 @@ When changing SQLAlchemy models:
 
 - `main.py` - FastAPI application entry point
 - `routes/` - API route modules
+- `services/` - Business logic and transactions
+- `dependencies/` - FastAPI dependencies
+- `tasks/` - Background email and storage tasks
 - `models.py` - SQLAlchemy models
 - `schemas.py` - Pydantic schemas
 - `database.py` - Database configuration
@@ -142,18 +145,40 @@ When changing SQLAlchemy models:
 - `utils/` - Helper utilities (auth, bootstrap, email, logging, media)
 - `tests/` - Test suite
 
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    React[React frontend] --> FastAPI[FastAPI]
+    FastAPI --> Routes
+
+    subgraph Backend[Backend application]
+        Routes[Routes]
+        Routes --> Dependencies[Dependencies]
+        Routes --> Services[Services]
+        Routes --> Tasks[Background tasks]
+    end
+
+    Services --> PostgreSQL[(PostgreSQL)]
+    Services --> S3[(S3 storage)]
+    Tasks --> Email[SMTP email]
+    Tasks --> S3
+```
+
 ## Environment Variables
 
-The app uses the following environment variables for the initial superuser:
-
-- `SUPERUSER_USERNAME`
-- `SUPERUSER_EMAIL`
-- `SUPERUSER_PASSWORD`
+Configuration is loaded from environment variables or the local `.env` file. The
+application settings, authentication, database, storage, CORS, email, logging, and
+initial-superuser options are listed in `config.py`.
 
 Example `.env` file for local development:
 
 ```dotenv
 SECRET_KEY="test-secret-key-that-is-at-least-32-bytes-long"
+APP_TITLE="Inner Circle FastAPI"
+APP_VERSION="0.0.1"
+APP_DESCRIPTION="API for the Inner Circle application."
+APP_ENV=dev
 ALGORITHM="HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES=15
 REFRESH_TOKEN_EXPIRE_DAYS=7
@@ -163,11 +188,16 @@ SUPERUSER_EMAIL="admin@gmail.com"
 SUPERUSER_PASSWORD="pass1234"
 CREATE_SUPERUSER_ON_STARTUP=True
 DATABASE_URL=postgresql+asyncpg://ic_user:ic_password@localhost:5432/ic_db
+TEST_DATABASE_URL=sqlite+aiosqlite://
+CORS_ALLOW_ORIGINS='["*"]'
+CORS_ALLOW_METHODS='["*"]'
+CORS_ALLOW_HEADERS='["*"]'
 LOG_FILE=requests.log
 LOG_MAX_BYTES=1048576
 LOG_BACKUP_COUNT=3
 DEBUG=True
 DEMO_ALLOWED_DAYS=7
+BASE_URL=http://localhost:8000
 MAX_UPLOAD_SIZE_BYTES=10485760
 MAX_DATA_STORAGE_PER_USER_BYTES=1073741824
 STORAGE_URL=http://storage:8333
@@ -219,6 +249,8 @@ uv run pre-commit run
 
 The local development environment serves the frontend in a separate container with hot reloading (`npm run dev`). In production (such as FastAPI Cloud), the frontend is served directly by FastAPI from `frontend/dist/`. Therefore, any frontend changes must be built (`cd frontend && npm run build`) and pushed to Git so the updated `frontend/dist/` directory is deployed. 
 
-Adding a new dependency in the frontend requires running `docker compose up --build --force-recreate --renew-anon-volumes frontend`
+After adding a frontend dependency, rebuild the development container with `docker compose up --build --force-recreate --renew-anon-volumes frontend`.
 
-Updating a remote database requires setting up a new uri. You can paste it in the `config.py` to run commands. No CI/CD is in place yet.
+To update a remote database, set `DATABASE_URL` for the migration command and run `uv run alembic upgrade head`. Do not put production credentials in `config.py` or commit them.
+
+Deployment is handled externally by FastAPI Cloud when repository changes are pushed. No GitHub Actions CI/CD workflow is configured in this repository.

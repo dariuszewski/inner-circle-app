@@ -1,3 +1,6 @@
+from models import VerificationTokenPurpose
+
+
 class CollectionNotFoundError(Exception):
     def __init__(self, collection_id: int) -> None:
         super().__init__("Collection not found.")
@@ -77,3 +80,87 @@ class StorageLimitExceededError(Exception):
         self.current_storage = current_storage
         self.requested_storage = requested_storage
         self.max_storage = max_storage
+
+
+class LoginFailedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Incorrect username or password.")
+
+
+class InvalidRefreshTokenError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Invalid refresh token.")
+
+
+class RefreshTokenReuseDetectedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Refresh token reuse detected; family invalidated.")
+
+
+class RefreshTokenExpiredError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Refresh token has expired.")
+
+
+class RefreshTokenRevokedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Refresh token has been revoked.")
+
+
+class UserNoLongerExistsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("User no longer exists.")
+
+
+class UserAlreadyExistsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Username or email already exists.")
+
+
+class DemoAccountRequiredError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Only demo accounts can register a real email.")
+
+
+class EmailAlreadyInUseError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Email already in use.")
+
+
+class EmailUnchangedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("New email cannot be the same as the current email.")
+
+
+class UsernameAlreadyInUseError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Username already in use.")
+
+
+class InvalidProfileImageTypeError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Invalid file type. Only image files are allowed.")
+
+
+class ExpiredOrInvalidTokenError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Invalid or expired verification link.")
+
+
+class InvalidPasswordResetTokenError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Invalid or expired reset link.")
+
+
+class InvalidVerificationPurposeError(Exception):
+    def __init__(
+        self,
+        incoming_purpose: VerificationTokenPurpose,
+        expected_purpose: VerificationTokenPurpose,
+    ) -> None:
+        super().__init__(
+            f"Invalid verification purpose. Incoming: {incoming_purpose}, "
+            f"Expected: {expected_purpose}"
+        )
+        self.incoming_purpose = incoming_purpose
+        self.expected_purpose = expected_purpose

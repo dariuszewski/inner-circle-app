@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import HTTPException
 
+from dependencies.auth import get_current_user
 from models import RefreshToken, User, UserRole
 from schemas import UserRetrievePrivate
 from utils.auth import (
     create_access_token,
     create_refresh_token,
     generate_family_id,
-    get_current_user,
     get_password_hash,
     hash_token,
     invalidate_refresh_token_family,
@@ -246,7 +246,7 @@ def test_get_current_user_errors(
 
     async def run_check() -> None:
         with patch(
-            "utils.auth.verify_access_token",
+            "dependencies.auth.verify_access_token",
             return_value=payload,
         ):
             if payload and payload.get("sub") == "123":
@@ -280,7 +280,7 @@ def test_get_current_user_success() -> None:
 
     async def run_check() -> None:
         with patch(
-            "utils.auth.verify_access_token",
+            "dependencies.auth.verify_access_token",
             return_value={"sub": "123"},
         ):
             result = await get_current_user(

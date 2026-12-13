@@ -19,6 +19,7 @@ from sqlalchemy.orm import selectinload
 import services.media as media_service
 from config import settings
 from database import get_db
+from dependencies.auth import get_current_user
 from models import (
     Comment,
     Media,
@@ -39,7 +40,6 @@ from services.exceptions import (
 )
 from storage import get_storage
 from tasks.storage import bulk_create_and_upload_thumbnails
-from utils.auth import get_current_user
 
 router = APIRouter(
     prefix="/media",
@@ -172,108 +172,6 @@ async def upload_media(
     current_user: Annotated[User, Depends(get_current_user)],
     background_tasks: BackgroundTasks,
 ) -> list[MediaRetrieve]:
-    # check if the user has access to the collection
-    # stmt = select(Collection).where(
-    #     Collection.id == collection_id,
-    #     Collection.id.in_(
-    #         select(UserCollection.collection_id).where(
-    #             UserCollection.user_id == current_user.id
-    #         )
-    #     ),
-    # )
-    # collection = await db.scalar(stmt)
-
-    # if collection is None:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_400_BAD_REQUEST,
-    #         detail="Collection not found or user does not have access to it",
-    #     )
-
-    # file_sizes = []
-    # for file in files:
-    #     file_size = file.size
-    #     if file_size is None:
-    #         file_size = await get_upload_file_size(file)
-    #     file_sizes.append(file_size)
-
-    # oversized_file = next(
-    #     (size for size in file_sizes if size > settings.max_upload_size_bytes),
-    #     None,
-    # )
-    # if oversized_file is not None:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-    #         detail=(
-    #             f"Each file must be no larger than "
-    #             f"{settings.max_upload_size_bytes} bytes."
-    #         ),
-    #     )
-
-    # current_storage: int = await db.scalar(
-    #     select(func.coalesce(func.sum(Media.file_size), 0)).where(
-    #         Media.uploaded_by_id == current_user.id
-    #     )
-    # )
-    # if current_storage is None:
-    #     current_storage = 0
-    # requested_storage = sum(file_sizes) or 0
-    # if current_storage + requested_storage > settings.max_data_storage_per_user_bytes:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-    #         detail=(
-    #             "The upload would exceed your maximum data storage limit of "
-    #             f"{settings.max_data_storage_per_user_bytes} bytes."
-    #         ),
-    #     )
-
-    # media_objs = []
-    # for file, file_size in zip(files, file_sizes, strict=True):
-    #     media_type = await get_media_type(file.content_type)
-
-    #     extension = pathlib.Path(file.filename or "").suffix.lower()
-    #     file_name = f"{uuid4()}{extension}"
-
-    #     try:
-    #         await s3.put_object(
-    #             Bucket=settings.storage_bucket_collections,
-    #             Key=f"{collection_id}/{file_name}",
-    #             Body=await file.read(),
-    #         )
-    #     except Exception as e:
-    #         raise HTTPException(
-    #             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-    #             detail=f"Failed to upload file to storage: {str(e)}",
-    #         ) from e
-
-    #     if media_type == MediaType.IMAGE:
-    #         try:
-    #             thumbnail = await make_thumbnail(file)
-    #             await s3.put_object(
-    #                 Bucket=settings.storage_bucket_thumbnails,
-    #                 Key=f"{collection_id}/{file_name}",
-    #                 Body=await thumbnail.read(),
-    #                 ContentType=thumbnail.content_type,
-    #             )
-    #         except Exception:
-    #             logger.warning(
-    #                 "Failed to generate or upload thumbnail for %s",
-    #                 file_name,
-    #                 exc_info=True,
-    #             )
-
-    #     media_obj = Media(
-    #         file_path=file_name,
-    #         file_size=file_size,
-    #         media_type=media_type,
-    #         uploaded_by_id=current_user.id,
-    #         collection_id=collection_id,
-    #     )
-
-    #     db.add(media_obj)
-    #     await db.commit()
-    #     await db.refresh(media_obj, attribute_names=["uploaded_by"])
-
-    #     media_objs.append(media_obj)
 
     try:
         media_items = await media_service.upload_media_items(

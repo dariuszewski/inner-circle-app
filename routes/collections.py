@@ -18,6 +18,7 @@ from sqlalchemy.orm import selectinload
 import services.collections as collections_service
 from config import settings
 from database import get_db
+from dependencies.auth import get_current_user
 from models import (
     Collection,
     Comment,
@@ -46,7 +47,6 @@ from services.exceptions import (
     InvalidCollectionInvitationError,
 )
 from tasks.storage import bulk_delete_blobs_from_storage
-from utils.auth import get_current_user
 from utils.sorting import CollectionSort, MediaSort
 
 router = APIRouter(

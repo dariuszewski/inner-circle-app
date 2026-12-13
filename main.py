@@ -21,13 +21,13 @@ from pydantic import EmailStr
 
 from config import settings
 from database import AsyncSessionLocal, engine
+from dependencies.auth import get_current_user
 from models import Base, UserRole
 from routes.collections import router as collection_router
 from routes.media import router as media_router
 from routes.users import router as user_router
 from schemas import UserRetrievePrivate
 from tasks.email import send_test_email
-from utils.auth import get_current_user
 from utils.bootstrap import ensure_superuser
 from utils.logging_config import logger, request_id_context
 
