@@ -17,6 +17,7 @@ class Base(DeclarativeBase):
 class MediaType(StrEnum):
     IMAGE = "image"
     VIDEO = "video"
+    PDF = "pdf"
 
 
 class ReactionType(StrEnum):

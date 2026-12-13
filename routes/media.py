@@ -37,6 +37,7 @@ from services.exceptions import (
     ReactionAccessDeniedError,
     StorageLimitExceededError,
     StorageOperationError,
+    UnsupportedMediaTypeError,
 )
 from storage import get_storage
 from tasks.storage import bulk_create_and_upload_thumbnails
@@ -70,10 +71,13 @@ async def get_stored_media(
         ) from e
 
     content = await response["Body"].read()
+    content_type = response.get("ContentType", "application/octet-stream")
+    if filename.lower().endswith(".pdf") and content_type == "application/octet-stream":
+        content_type = "application/pdf"
 
     return Response(
         content=content,
-        media_type=response.get("ContentType", "application/octet-stream"),
+        media_type=content_type,
     )
 
 
@@ -185,6 +189,8 @@ async def upload_media(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except (FileTooLargeError, StorageLimitExceededError) as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except UnsupportedMediaTypeError as exc:
+        raise HTTPException(status_code=415, detail=str(exc)) from exc
     except StorageOperationError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 

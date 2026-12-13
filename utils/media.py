@@ -5,6 +5,7 @@ from PIL import Image
 from starlette.datastructures import Headers
 
 from models import MediaType
+from services.exceptions import UnsupportedMediaTypeError
 
 
 async def get_upload_file_size(file: UploadFile) -> int:
@@ -19,14 +20,16 @@ async def get_upload_file_size(file: UploadFile) -> int:
 
 async def get_media_type(raw_media_type: str | None) -> str:
     if raw_media_type is None:
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+        raise UnsupportedMediaTypeError(raw_media_type)
 
     if raw_media_type.startswith("image/"):
         return MediaType.IMAGE
     elif raw_media_type.startswith("video/"):
         return MediaType.VIDEO
+    elif raw_media_type.startswith("application/pdf"):
+        return MediaType.PDF
     else:
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+        raise UnsupportedMediaTypeError(raw_media_type)
 
 
 async def make_thumbnail(file: UploadFile) -> UploadFile:

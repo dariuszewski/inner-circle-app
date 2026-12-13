@@ -3,7 +3,7 @@ import type { CollectionMember,UserResponsePublic } from "./userResponse";
 export type MediaRetrieve = {
   id: number;
   file_path: string;
-  media_type: string;
+  media_type: 'image' | 'video' | 'pdf';
   collection_id: number;
   uploaded_at: string;
   uploaded_by: UserResponsePublic | null;

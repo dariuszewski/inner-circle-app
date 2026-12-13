@@ -196,6 +196,7 @@ async def upload_media_items(
                 Bucket=settings.storage_bucket_collections,
                 Key=blob_name,
                 Body=await file.read(),
+                ContentType=file.content_type,
             )
             media_obj = Media(
                 collection_id=collection_id,

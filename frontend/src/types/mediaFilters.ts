@@ -7,7 +7,7 @@ export type MediaFilters = {
   mediaType: MediaTypeFilter | null
 }
 
-export type MediaTypeFilter = 'image' | 'video'
+export type MediaTypeFilter = 'image' | 'video' | 'pdf'
 
 export const defaultMediaFilters: MediaFilters = {
   sort: 'uploaded_at',

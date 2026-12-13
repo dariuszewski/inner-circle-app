@@ -1,9 +1,10 @@
 import io
 
 import pytest
-from fastapi import HTTPException, UploadFile, status
+from fastapi import UploadFile
 
 from models import MediaType
+from services.exceptions import UnsupportedMediaTypeError
 from utils.media import get_media_type
 
 
@@ -13,6 +14,7 @@ from utils.media import get_media_type
     [
         ("image/png", MediaType.IMAGE),
         ("video/mp4", MediaType.VIDEO),
+        ("application/pdf", MediaType.PDF),
     ],
 )
 async def test_get_media_type_accepts_supported_types(
@@ -23,14 +25,12 @@ async def test_get_media_type_accepts_supported_types(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("raw_media_type", [None, "application/pdf", "text/plain"])
+@pytest.mark.parametrize("raw_media_type", [None, "text/plain"])
 async def test_get_media_type_rejects_unsupported_types(
     raw_media_type: str | None,
 ) -> None:
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(UnsupportedMediaTypeError):
         await get_media_type(raw_media_type)
-
-    assert exc_info.value.status_code == status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
 
 
 class FakeUploadFile(UploadFile):

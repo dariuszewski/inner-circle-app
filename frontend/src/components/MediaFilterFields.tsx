@@ -97,6 +97,7 @@ export default function MediaFilterFields({ value, onChange, members }: MediaFil
 			>
 				<ToggleButton value="image">Images</ToggleButton>
 				<ToggleButton value="video">Videos</ToggleButton>
+				<ToggleButton value="pdf">PDFs</ToggleButton>
 			</ToggleButtonGroup>
 
 			<Autocomplete

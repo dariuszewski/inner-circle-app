@@ -1,5 +1,5 @@
 import BrokenImageIcon from '@mui/icons-material/BrokenImage'
-import PlayArrowIcon from '@mui/icons-material/PlayArrow'
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf'
 import VideoFileIcon from '@mui/icons-material/VideoFile'
 import Box from '@mui/material/Box'
 import Skeleton from '@mui/material/Skeleton'
@@ -22,17 +22,19 @@ export default function CollectionItem({
 	onClick,
 }: CollectionItemProps) {
 	const isVideo = mediaType === 'video'
+	const isPdf = mediaType === 'pdf'
+	const isImage = !isVideo && !isPdf
 	const { url: imageUrl, hasError } = useProtectedMediaState(
-		isVideo ? undefined : src,
+		isImage ? src : undefined,
 	)
-	const shouldUseFallback = !isVideo && (!src || hasError)
+	const shouldUseFallback = isImage && (!src || hasError)
 	const { url: fallbackUrl, hasError: fallbackHasError } = useProtectedMediaState(
 		shouldUseFallback ? fallbackSrc : undefined,
 	)
 	const resolvedImageUrl = imageUrl ?? fallbackUrl
 	const failed = shouldUseFallback && (!fallbackSrc || fallbackHasError)
 
-	if (!isVideo && failed) {
+	if (isImage && failed) {
 		return (
 			<Box
 				role="img"
@@ -51,7 +53,7 @@ export default function CollectionItem({
 		)
 	}
 
-	if (!isVideo && !resolvedImageUrl) {
+	if (isImage && !resolvedImageUrl) {
 		return (
 			<Skeleton
 				variant="rounded"
@@ -81,7 +83,7 @@ export default function CollectionItem({
 			<Box
 				component="button"
 				type="button"
-				aria-label={`Open ${alt || (isVideo ? 'video' : 'image')}`}
+				aria-label={`Open ${alt || (isVideo ? 'video' : isPdf ? 'PDF' : 'image')}`}
 				onClick={onClick}
 				sx={{
 					position: 'absolute',
@@ -113,14 +115,19 @@ export default function CollectionItem({
 						}}
 					>
 						<VideoFileIcon sx={{ fontSize: 56 }} />
-						<PlayArrowIcon
-							sx={{
-								position: 'absolute',
-								bottom: 12,
-								right: 12,
-								fontSize: 36,
-							}}
-						/>
+					</Box>
+				) : isPdf ? (
+					<Box
+						sx={{
+							width: '100%',
+							height: '100%',
+							display: 'grid',
+							placeItems: 'center',
+							color: 'common.white',
+							bgcolor: 'grey.900',
+						}}
+					>
+						<PictureAsPdfIcon sx={{ fontSize: 56 }} />
 					</Box>
 				) : (
 					<Box

@@ -7,6 +7,7 @@ import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 import ListIcon from '@mui/icons-material/List'
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore'
 import NavigateNextIcon from '@mui/icons-material/NavigateNext'
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf'
 import SendIcon from '@mui/icons-material/Send'
 import StarBorderIcon from '@mui/icons-material/StarBorder'
 import VideoFileIcon from '@mui/icons-material/VideoFile'
@@ -67,7 +68,11 @@ type GalleryMediaProps = {
 function GalleryMedia({ media }: GalleryMediaProps) {
 	const auth = useAuth()
 	const isVideo = media.media_type === 'video'
-	const imageUrl = useProtectedMedia(isVideo ? undefined : media.media_url)
+	const isPdf = media.media_type === 'pdf'
+	const imageUrl = useProtectedMedia(
+		media.media_type === 'image' ? media.media_url : undefined,
+	)
+	const pdfUrl = useProtectedMedia(isPdf ? media.media_url : undefined)
 	const [videoUrl, setVideoUrl] = useState<string | null>(null)
 	const [videoLoading, setVideoLoading] = useState(true)
 	const [videoError, setVideoError] = useState(false)
@@ -161,6 +166,27 @@ function GalleryMedia({ media }: GalleryMediaProps) {
 					<CircularProgress color="inherit" />
 				) : null}
 			</Box>
+		)
+	}
+
+	if (isPdf) {
+		return pdfUrl ? (
+			<Box
+				component="iframe"
+				src={`${pdfUrl}#toolbar=0&navpanes=0`}
+				title={`PDF ${media.id}`}
+				aria-label={`PDF ${media.id}`}
+				sx={{
+					width: { xs: '100%', sm: 'min(80%, 900px)' },
+					height: '100%',
+					minHeight: 0,
+					border: 0,
+					borderRadius: { xs: 1, sm: 2 },
+					bgcolor: 'common.white',
+				}}
+			/>
+		) : (
+			<CircularProgress color="inherit" />
 		)
 	}
 
@@ -1016,6 +1042,22 @@ export default function MediaGalleryViewer({
 									}}
 								>
 									<VideoFileIcon fontSize="small" />
+								</Box>
+							) : selectedMedia.media_type === 'pdf' ? (
+								<Box
+									aria-label="PDF being commented on"
+									sx={{
+										width: 40,
+										height: 40,
+										flexShrink: 0,
+										display: 'grid',
+										placeItems: 'center',
+										color: 'error.light',
+										backgroundColor: 'grey.800',
+										borderRadius: 1,
+									}}
+								>
+									<PictureAsPdfIcon fontSize="small" />
 								</Box>
 							) : null}
 							<TextField

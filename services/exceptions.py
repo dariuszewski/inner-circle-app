@@ -164,3 +164,9 @@ class InvalidVerificationPurposeError(Exception):
         )
         self.incoming_purpose = incoming_purpose
         self.expected_purpose = expected_purpose
+
+
+class UnsupportedMediaTypeError(Exception):
+    def __init__(self, media_type: str | None) -> None:
+        super().__init__(f"Unsupported media type: {media_type or 'unknown'}")
+        self.media_type = media_type
