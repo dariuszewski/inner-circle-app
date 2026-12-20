@@ -1,13 +1,13 @@
-import { Box, IconButton, type IconButtonProps } from '@mui/material'
-import type { ReactNode } from 'react'
+import { Box, IconButton, type IconButtonProps } from "@mui/material";
+import type { ReactNode } from "react";
 
-import innerCircleLogo from '../assets/logo.svg'
+import innerCircleLogo from "../assets/logo.svg";
 
 type CustomIconButtonProps = {
-  isLoading?: boolean
-  ariaLabel: string
-  children: ReactNode
-} & IconButtonProps
+  isLoading?: boolean;
+  ariaLabel: string;
+  children: ReactNode;
+} & IconButtonProps;
 
 export default function CustomIconButton({
   isLoading = false,
@@ -21,12 +21,12 @@ export default function CustomIconButton({
       disabled={isLoading}
       {...buttonProps}
       sx={{
-        backgroundColor: 'primary.main',
-        color: 'white',
+        backgroundColor: "primary.main",
+        color: "white",
         width: 40,
         height: 40,
-        '&:hover': {
-          backgroundColor: 'primary.dark',
+        "&:hover": {
+          backgroundColor: "primary.dark",
         },
         ...buttonProps.sx,
       }}
@@ -39,13 +39,13 @@ export default function CustomIconButton({
           sx={{
             width: 22,
             height: 22,
-            animation: 'spin 1.2s linear infinite',
-            '@keyframes spin': {
-              from: { transform: 'rotate(0deg)' },
-              to: { transform: 'rotate(360deg)' },
+            animation: "spin 1.2s linear infinite",
+            "@keyframes spin": {
+              from: { transform: "rotate(0deg)" },
+              to: { transform: "rotate(360deg)" },
             },
-            '@media (prefers-reduced-motion: reduce)': {
-              animation: 'none',
+            "@media (prefers-reduced-motion: reduce)": {
+              animation: "none",
             },
           }}
         />
@@ -53,5 +53,5 @@ export default function CustomIconButton({
         children
       )}
     </IconButton>
-  )
+  );
 }

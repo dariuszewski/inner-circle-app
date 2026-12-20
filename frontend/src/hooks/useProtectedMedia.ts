@@ -1,28 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from "react";
 
-import { useAuth } from '../providers/useAuth'
+import { useAuth } from "../providers/useAuth";
 
-const imageCache = new Map<string, string>()
+const imageCache = new Map<string, string>();
 
 export function useProtectedMediaState(url?: string | null) {
-  const auth = useAuth()
-  const cachedImage = url ? imageCache.get(url) ?? null : null
-  const [imageUrl, setImageUrl] = useState<string | null>(cachedImage)
-  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const auth = useAuth();
+  const cachedImage = url ? (imageCache.get(url) ?? null) : null;
+  const [imageUrl, setImageUrl] = useState<string | null>(cachedImage);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!url || !auth.accessToken) {
-      return
+      return;
     }
 
-    const cached = imageCache.get(url)
+    const cached = imageCache.get(url);
 
     if (cached) {
-      return
+      return;
     }
 
-    const imageUrl = url
-    const controller = new AbortController()
+    const imageUrl = url;
+    const controller = new AbortController();
 
     async function fetchImage() {
       try {
@@ -31,40 +31,40 @@ export function useProtectedMediaState(url?: string | null) {
             Authorization: `Bearer ${auth.accessToken}`,
           },
           signal: controller.signal,
-        })
+        });
 
         if (!response.ok) {
-          throw new Error(`Failed to load image: ${response.status}`)
+          throw new Error(`Failed to load image: ${response.status}`);
         }
 
-        const blob = await response.blob()
-        const objectUrl = URL.createObjectURL(blob)
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
 
-        imageCache.set(imageUrl, objectUrl)
-        setImageUrl(objectUrl)
+        imageCache.set(imageUrl, objectUrl);
+        setImageUrl(objectUrl);
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
         }
 
-        setImageUrl(null)
-        setFailedUrl(imageUrl)
+        setImageUrl(null);
+        setFailedUrl(imageUrl);
       }
     }
 
-    fetchImage()
+    fetchImage();
 
     return () => {
-      controller.abort()
-    }
-  }, [url, auth.accessToken])
+      controller.abort();
+    };
+  }, [url, auth.accessToken]);
 
   return {
     url: cachedImage ?? imageUrl,
     hasError: !!url && failedUrl === url,
-  }
+  };
 }
 
 export function useProtectedMedia(url?: string | null) {
-  return useProtectedMediaState(url).url
+  return useProtectedMediaState(url).url;
 }

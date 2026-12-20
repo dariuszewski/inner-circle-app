@@ -1,64 +1,69 @@
-import PasswordIcon from '@mui/icons-material/Password'
-import { Box, Link, TextField, Typography } from '@mui/material'
-import type { SubmitEventHandler } from 'react'
-import { useEffect, useState } from 'react'
-import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
+import PasswordIcon from "@mui/icons-material/Password";
+import { Box, Link, TextField, Typography } from "@mui/material";
+import type { SubmitEventHandler } from "react";
+import { useEffect, useState } from "react";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 
-import { confirmPasswordReset } from '../../api/auth'
-import AnimatedLogo from '../../components/AnimatedLogo'
-import CustomSubmitButton from '../../components/CustomSubmitButton'
-import SlidingSnackbar from '../../components/SlidingSnackbar'
-
+import { confirmPasswordReset } from "../../api/auth";
+import AnimatedLogo from "../../components/AnimatedLogo";
+import CustomSubmitButton from "../../components/CustomSubmitButton";
+import SlidingSnackbar from "../../components/SlidingSnackbar";
 
 export default function ResetPasswordPage() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token'))
-  const [password, setPassword] = useState('')
-  const [password2, setPassword2] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [done, setDone] = useState(false)
-  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'danger' } | null>(null)
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [token] = useState(() =>
+    new URLSearchParams(location.hash.slice(1)).get("token"),
+  );
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [done, setDone] = useState(false);
+  const [snackbar, setSnackbar] = useState<{
+    message: string;
+    severity: "success" | "danger";
+  } | null>(null);
 
   useEffect(() => {
     if (location.hash) {
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname, { replace: true });
     }
-  }, [location.hash, location.pathname, navigate])
+  }, [location.hash, location.pathname, navigate]);
 
   const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
-    event.preventDefault()
-    if (!token) return
+    event.preventDefault();
+    if (!token) return;
 
     if (password !== password2) {
-      setSnackbar({ message: 'Passwords do not match.', severity: 'danger' })
-      return
+      setSnackbar({ message: "Passwords do not match.", severity: "danger" });
+      return;
     }
 
-    setIsLoading(true)
-    setSnackbar(null)
+    setIsLoading(true);
+    setSnackbar(null);
     try {
-      await confirmPasswordReset({ token, password, password2 })
-      setDone(true)
+      await confirmPasswordReset({ token, password, password2 });
+      setDone(true);
     } catch (error) {
       setSnackbar({
-        message: error instanceof Error ? error.message : 'An unknown error occurred',
-        severity: 'danger',
-      })
+        message:
+          error instanceof Error ? error.message : "An unknown error occurred",
+        severity: "danger",
+      });
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   if (!token) {
     return (
       <Typography variant="body1" role="alert">
-        No reset token provided.{' '}
+        No reset token provided.{" "}
         <Link component={RouterLink} to="/forgot-password">
           Request a new link
         </Link>
       </Typography>
-    )
+    );
   }
 
   if (done) {
@@ -66,13 +71,13 @@ export default function ResetPasswordPage() {
       <Box
         sx={{
           minHeight: {
-            xs: 'calc(100dvh - 24px)',
-            sm: 'calc(100dvh - 40px)',
+            xs: "calc(100dvh - 24px)",
+            sm: "calc(100dvh - 40px)",
           },
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
         <AnimatedLogo />
@@ -88,24 +93,24 @@ export default function ResetPasswordPage() {
           </Link>
         </Typography>
       </Box>
-    )
+    );
   }
 
   return (
     <>
-        <AnimatedLogo />
-        <Typography variant="h4" component="h1">
-            <PasswordIcon fontSize="medium" /> Reset Password
-        </Typography>
+      <AnimatedLogo />
+      <Typography variant="h4" component="h1">
+        <PasswordIcon fontSize="medium" /> Reset Password
+      </Typography>
       <Box
         component="form"
         onSubmit={handleSubmit}
         sx={{
-          display: 'flex',
-          flexDirection: 'column',
+          display: "flex",
+          flexDirection: "column",
           gap: 2,
           maxWidth: 400,
-          mx: 'auto',
+          mx: "auto",
           mt: 3,
         }}
       >
@@ -129,18 +134,15 @@ export default function ResetPasswordPage() {
           value={password2}
           onChange={(e) => setPassword2(e.target.value)}
         />
-        <CustomSubmitButton isLoading={isLoading}>
-          Submit
-        </CustomSubmitButton>
+        <CustomSubmitButton isLoading={isLoading}>Submit</CustomSubmitButton>
       </Box>
-
 
       <SlidingSnackbar
         open={snackbar !== null}
         message={snackbar?.message}
-        severity={snackbar?.severity ?? 'info'}
+        severity={snackbar?.severity ?? "info"}
         onClose={() => setSnackbar(null)}
       />
     </>
-  )
+  );
 }

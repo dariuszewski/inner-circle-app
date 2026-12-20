@@ -1,6 +1,6 @@
-import { createContext } from 'react'
+import { createContext } from "react";
 
-import type { UserResponsePrivate } from '../types/userResponse'
+import type { UserResponsePrivate } from "../types/userResponse";
 
 export type AuthContextType = {
   user: UserResponsePrivate | null;
@@ -10,6 +10,8 @@ export type AuthContextType = {
   logoutUser: () => void;
   updateAccessToken: (token: string) => void;
   updateUser: (user: UserResponsePrivate) => void;
-}
+};
 
-export const AuthContext = createContext<AuthContextType | undefined>(undefined)
+export const AuthContext = createContext<AuthContextType | undefined>(
+  undefined,
+);

@@ -1,15 +1,15 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import { VitePWA } from 'vite-plugin-pwa'
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: "autoUpdate",
       devOptions: {
         enabled: true,
-        type: 'module',
+        type: "module",
       },
       workbox: {
         navigateFallbackDenylist: [
@@ -20,34 +20,34 @@ export default defineConfig({
           /^\/uploads/,
         ],
       },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'assets/*'],
+      includeAssets: ["favicon.ico", "apple-touch-icon.png", "assets/*"],
       manifest: {
-        name: 'Inner Circle',
-        short_name: 'InnerCircle',
-        description: 'Inner Circle Application',
-        theme_color: '#242424',
-        background_color: '#242424',
-        display: 'standalone',
+        name: "Inner Circle",
+        short_name: "InnerCircle",
+        description: "Inner Circle Application",
+        theme_color: "#242424",
+        background_color: "#242424",
+        display: "standalone",
         icons: [
           {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
+            src: "pwa-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
           },
           {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
           },
           {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
-          }
-        ]
-      }
-    })
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
+          },
+        ],
+      },
+    }),
   ],
   server: {
     host: true,
@@ -56,14 +56,14 @@ export default defineConfig({
       usePolling: true,
     },
     proxy: {
-      '/api': {
-        target: process.env.BACKEND_URL || 'http://localhost:8000',
-        changeOrigin: true
+      "/api": {
+        target: process.env.BACKEND_URL || "http://localhost:8000",
+        changeOrigin: true,
       },
-      '/uploads': {
-        target: process.env.BACKEND_URL || 'http://localhost:8000',
-        changeOrigin: true
-      }
-    }
-  }
-})
+      "/uploads": {
+        target: process.env.BACKEND_URL || "http://localhost:8000",
+        changeOrigin: true,
+      },
+    },
+  },
+});

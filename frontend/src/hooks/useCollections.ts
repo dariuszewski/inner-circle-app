@@ -1,53 +1,53 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from "react";
 
-import { getCollections } from '../api/collection'
-import { useAuth } from '../providers/useAuth'
-import type { CollectionFilters } from '../types/collectionFilters'
+import { getCollections } from "../api/collection";
+import { useAuth } from "../providers/useAuth";
+import type { CollectionFilters } from "../types/collectionFilters";
 import type {
   CollectionRetrieve,
   PaginatedResponse,
-} from '../types/collectionResponse'
+} from "../types/collectionResponse";
 
 type CollectionsState = {
-  data: PaginatedResponse<CollectionRetrieve> | null
-  isLoading: boolean
-  error: string | null
-  refetch: () => Promise<void>
-}
+  data: PaginatedResponse<CollectionRetrieve> | null;
+  isLoading: boolean;
+  error: string | null;
+  refetch: () => Promise<void>;
+};
 
 export function useCollections(
   page: number,
   filters: CollectionFilters,
   pageSize: number = 4,
 ): CollectionsState {
-  const auth = useAuth()
+  const auth = useAuth();
 
   const [state, setState] = useState<{
-    data: PaginatedResponse<CollectionRetrieve> | null
-    isLoading: boolean
-    error: string | null
+    data: PaginatedResponse<CollectionRetrieve> | null;
+    isLoading: boolean;
+    error: string | null;
   }>({
     data: null,
     isLoading: true,
     error: null,
-  })
+  });
 
   const fetchCollections = useCallback(async () => {
-    if (!auth.accessToken) return
+    if (!auth.accessToken) return;
 
     const data = await getCollections({
       page,
       pageSize,
       accessToken: auth.accessToken,
       filters,
-    })
+    });
 
     setState({
       data,
       isLoading: false,
       error: null,
-    })
-  }, [auth.accessToken, page, pageSize, filters])
+    });
+  }, [auth.accessToken, page, pageSize, filters]);
 
   const refetch = useCallback(async () => {
     try {
@@ -55,41 +55,39 @@ export function useCollections(
         ...previous,
         isLoading: true,
         error: null,
-      }))
+      }));
 
-      await fetchCollections()
+      await fetchCollections();
     } catch (error) {
       setState({
         data: null,
         isLoading: false,
         error:
-          error instanceof Error
-            ? error.message
-            : 'An unknown error occurred',
-      })
+          error instanceof Error ? error.message : "An unknown error occurred",
+      });
     }
-  }, [fetchCollections])
+  }, [fetchCollections]);
 
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
 
     async function loadCollections() {
       try {
-        if (!auth.accessToken) return
+        if (!auth.accessToken) return;
 
         const data = await getCollections({
           page,
           pageSize,
           accessToken: auth.accessToken,
           filters,
-        })
+        });
 
         if (!cancelled) {
           setState({
             data,
             isLoading: false,
             error: null,
-          })
+          });
         }
       } catch (error) {
         if (!cancelled) {
@@ -99,21 +97,21 @@ export function useCollections(
             error:
               error instanceof Error
                 ? error.message
-                : 'An unknown error occurred',
-          })
+                : "An unknown error occurred",
+          });
         }
       }
     }
 
-    loadCollections()
+    loadCollections();
 
     return () => {
-      cancelled = true
-    }
-  }, [auth.accessToken, page, pageSize, filters])
+      cancelled = true;
+    };
+  }, [auth.accessToken, page, pageSize, filters]);
 
   return {
     ...state,
     refetch,
-  }
+  };
 }

@@ -12,10 +12,10 @@ export default function GuestLayout() {
   }
 
   if (user) {
-    const returnTo = new URLSearchParams(location.search).get('returnTo');
-    const destination = returnTo?.startsWith('/invite/')
+    const returnTo = new URLSearchParams(location.search).get("returnTo");
+    const destination = returnTo?.startsWith("/invite/")
       ? returnTo
-      : '/collections';
+      : "/collections";
     return <Navigate to={destination} replace />;
   }
 

@@ -1,9 +1,8 @@
-
 export type RootResponse = {
-    records: string,
-}
+  records: string;
+};
 
 export type RootData = {
-    records: RootResponse | null,
-    error: string | null
-}
+  records: RootResponse | null;
+  error: string | null;
+};

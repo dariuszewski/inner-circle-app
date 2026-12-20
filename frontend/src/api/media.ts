@@ -1,11 +1,11 @@
 import type {
   MediaRetrieveDetailed,
   ReactionType,
-} from '../types/collectionResponse'
+} from "../types/collectionResponse";
 
-type MediaRequestOptions = Omit<RequestInit, 'headers'> & {
-  headers?: Record<string, string>
-}
+type MediaRequestOptions = Omit<RequestInit, "headers"> & {
+  headers?: Record<string, string>;
+};
 
 async function mediaRequest(
   url: string,
@@ -18,14 +18,14 @@ async function mediaRequest(
       Authorization: `Bearer ${accessToken}`,
       ...options.headers,
     },
-  })
+  });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => null)
-    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`)
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`);
   }
 
-  return response
+  return response;
 }
 
 export async function getMediaDetails({
@@ -33,14 +33,14 @@ export async function getMediaDetails({
   accessToken,
   signal,
 }: {
-  mediaId: number
-  accessToken: string
-  signal?: AbortSignal
+  mediaId: number;
+  accessToken: string;
+  signal?: AbortSignal;
 }) {
   const response = await mediaRequest(`/api/media/${mediaId}`, accessToken, {
     signal,
-  })
-  return (await response.json()) as MediaRetrieveDetailed
+  });
+  return (await response.json()) as MediaRetrieveDetailed;
 }
 
 export async function createMediaComment({
@@ -48,27 +48,27 @@ export async function createMediaComment({
   content,
   accessToken,
 }: {
-  mediaId: number
-  content: string
-  accessToken: string
+  mediaId: number;
+  content: string;
+  accessToken: string;
 }) {
   await mediaRequest(`/api/media/comment/${mediaId}`, accessToken, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ content }),
-  })
+  });
 }
 
 export async function deleteMediaComment({
   commentId,
   accessToken,
 }: {
-  commentId: number
-  accessToken: string
+  commentId: number;
+  accessToken: string;
 }) {
   await mediaRequest(`/api/media/comment/${commentId}`, accessToken, {
-    method: 'DELETE',
-  })
+    method: "DELETE",
+  });
 }
 
 export async function createMediaReaction({
@@ -76,27 +76,27 @@ export async function createMediaReaction({
   type,
   accessToken,
 }: {
-  mediaId: number
-  type: ReactionType
-  accessToken: string
+  mediaId: number;
+  type: ReactionType;
+  accessToken: string;
 }) {
   await mediaRequest(`/api/media/react/${mediaId}`, accessToken, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type }),
-  })
+  });
 }
 
 export async function deleteMediaReaction({
   mediaId,
   accessToken,
 }: {
-  mediaId: number
-  accessToken: string
+  mediaId: number;
+  accessToken: string;
 }) {
   await mediaRequest(`/api/media/react/${mediaId}`, accessToken, {
-    method: 'DELETE',
-  })
+    method: "DELETE",
+  });
 }
 
 export async function uploadMedia({
@@ -104,53 +104,48 @@ export async function uploadMedia({
   files,
   accessToken,
 }: {
-  collectionId: string | number
-  files: File[]
-  accessToken: string
+  collectionId: string | number;
+  files: File[];
+  accessToken: string;
 }) {
-  const formData = new FormData()
+  const formData = new FormData();
 
   for (const file of files) {
-    formData.append('files', file)
+    formData.append("files", file);
   }
 
-  const response = await fetch(
-    `/api/media?collection_id=${collectionId}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: formData,
+  const response = await fetch(`/api/media?collection_id=${collectionId}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
     },
-  )
+    body: formData,
+  });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => null)
+    const error = await response.json().catch(() => null);
 
-    throw new Error(
-      error?.detail ?? `HTTP error! Status: ${response.status}`,
-    )
+    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`);
   }
-  return response.json()
+  return response.json();
 }
 
 export async function deleteMedia({
   mediaId,
   accessToken,
 }: {
-  mediaId: number
-  accessToken: string
+  mediaId: number;
+  accessToken: string;
 }) {
   const response = await fetch(`/api/media/${mediaId}`, {
-    method: 'DELETE',
+    method: "DELETE",
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-  })
+  });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => null)
-    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`)
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`);
   }
 }

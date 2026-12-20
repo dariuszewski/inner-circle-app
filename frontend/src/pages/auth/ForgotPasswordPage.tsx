@@ -1,54 +1,59 @@
-import PasswordIcon from '@mui/icons-material/Password'
-import { Box, Link, TextField, Typography } from '@mui/material'
-import type { SubmitEventHandler } from 'react'
-import { useState } from 'react'
-import { Link as RouterLink } from 'react-router'
+import PasswordIcon from "@mui/icons-material/Password";
+import { Box, Link, TextField, Typography } from "@mui/material";
+import type { SubmitEventHandler } from "react";
+import { useState } from "react";
+import { Link as RouterLink } from "react-router";
 
-import { requestPasswordReset } from '../../api/auth'
-import AnimatedLogo from '../../components/AnimatedLogo'
-import CustomSubmitButton from '../../components/CustomSubmitButton'
-import SlidingSnackbar from '../../components/SlidingSnackbar'
-import { useAuth } from '../../providers/useAuth'
+import { requestPasswordReset } from "../../api/auth";
+import AnimatedLogo from "../../components/AnimatedLogo";
+import CustomSubmitButton from "../../components/CustomSubmitButton";
+import SlidingSnackbar from "../../components/SlidingSnackbar";
+import { useAuth } from "../../providers/useAuth";
 
 export default function ForgotPasswordPage() {
-  const auth = useAuth()
-  const [email, setEmail] = useState(auth.user?.email ?? '')
-  const [isLoading, setIsLoading] = useState(false)
-  const [submitted, setSubmitted] = useState<string | null>(null)
-  const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'danger' } | null>(null)
+  const auth = useAuth();
+  const [email, setEmail] = useState(auth.user?.email ?? "");
+  const [isLoading, setIsLoading] = useState(false);
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [snackbar, setSnackbar] = useState<{
+    message: string;
+    severity: "success" | "danger";
+  } | null>(null);
 
   const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
-    event.preventDefault()
-    setIsLoading(true)
-    setSnackbar(null)
+    event.preventDefault();
+    setIsLoading(true);
+    setSnackbar(null);
     try {
-      const data = await requestPasswordReset(email)
-      setSubmitted(data.detail)
+      const data = await requestPasswordReset(email);
+      setSubmitted(data.detail);
     } catch (error) {
       setSnackbar({
-        message: error instanceof Error ? error.message : 'An unknown error occurred',
-        severity: 'danger',
-      })
+        message:
+          error instanceof Error ? error.message : "An unknown error occurred",
+        severity: "danger",
+      });
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
     <>
       <AnimatedLogo />
       <Typography variant="h4" component="h1">
-        <PasswordIcon fontSize="medium" /> {auth.user ? 'Change Password' : 'Forgot Password'}
+        <PasswordIcon fontSize="medium" />{" "}
+        {auth.user ? "Change Password" : "Forgot Password"}
       </Typography>
       <Box
         component="form"
         onSubmit={handleSubmit}
         sx={{
-          display: 'flex',
-          flexDirection: 'column',
+          display: "flex",
+          flexDirection: "column",
           gap: 2,
           maxWidth: 400,
-          mx: 'auto',
+          mx: "auto",
           mt: 3,
         }}
       >
@@ -68,23 +73,23 @@ export default function ForgotPasswordPage() {
       </Box>
 
       {submitted && (
-        <Box sx={{ maxWidth: 400, mx: 'auto', mt: 3 }}>
+        <Box sx={{ maxWidth: 400, mx: "auto", mt: 3 }}>
           <Typography variant="body1">{submitted}</Typography>
         </Box>
       )}
 
       <Typography variant="body2" sx={{ mt: 2 }}>
-        <Link component={RouterLink} to={auth.user ? '/settings' : '/login'}>
-          {auth.user ? 'Back to settings' : 'Back to login'}
+        <Link component={RouterLink} to={auth.user ? "/settings" : "/login"}>
+          {auth.user ? "Back to settings" : "Back to login"}
         </Link>
       </Typography>
 
       <SlidingSnackbar
         open={snackbar !== null}
         message={snackbar?.message}
-        severity={snackbar?.severity ?? 'info'}
+        severity={snackbar?.severity ?? "info"}
         onClose={() => setSnackbar(null)}
       />
     </>
-  )
+  );
 }

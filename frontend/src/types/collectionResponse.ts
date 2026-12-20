@@ -1,9 +1,9 @@
-import type { CollectionMember,UserResponsePublic } from "./userResponse";
+import type { CollectionMember, UserResponsePublic } from "./userResponse";
 
 export type MediaRetrieve = {
   id: number;
   file_path: string;
-  media_type: 'image' | 'video' | 'pdf';
+  media_type: "image" | "video" | "pdf";
   collection_id: number;
   uploaded_at: string;
   uploaded_by: UserResponsePublic | null;
@@ -11,7 +11,7 @@ export type MediaRetrieve = {
   thumbnail_url: string;
 };
 
-export type ReactionType = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry';
+export type ReactionType = "like" | "love" | "haha" | "wow" | "sad" | "angry";
 
 export type CommentRetrieve = {
   id: number;
@@ -52,8 +52,8 @@ export type PaginatedResponse<T> = {
 export type CollectionDetailedRetrieve = CollectionRetrieve & {
   created_by_id: number | null;
   created_by: UserResponsePublic | null;
-  current_user_role: 'moderator' | 'contributor';
+  current_user_role: "moderator" | "contributor";
   members_count: number;
   members: CollectionMember[];
-  media: MediaRetrieve[]
+  media: MediaRetrieve[];
 };

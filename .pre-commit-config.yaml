@@ -26,9 +26,24 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
-        
+
+      - id: ts-type-check
+        name: TypeScript type check
+        entry: node frontend/node_modules/typescript/bin/tsc -b frontend/tsconfig.json --pretty false
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(ts|tsx)$
+
       - id: eslint-fix
-        name: ESLint and import sort
+        name: ESLint
         entry: node frontend/node_modules/eslint/bin/eslint.js --fix
         language: system
         files: ^frontend/.*\.(ts|tsx)$
+
+      - id: prettier
+        name: Prettier
+        entry: node frontend/node_modules/prettier/bin/prettier.cjs --write
+        language: system
+        files: ^frontend/.*\.(ts|tsx|js|jsx|json|css|scss|html|md)$
+        exclude: ^frontend/(dist|dev-dist)/
+        

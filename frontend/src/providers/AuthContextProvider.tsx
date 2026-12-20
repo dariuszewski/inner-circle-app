@@ -1,21 +1,17 @@
-import {
-  type ReactNode,
-  useEffect,
-  useState,
-} from 'react'
+import { type ReactNode, useEffect, useState } from "react";
 
-import { getCurrentUser, logout, refreshAccessToken } from '../api/auth'
-import type { UserResponsePrivate } from '../types/userResponse'
-import { AuthContext } from './auth-context'
+import { getCurrentUser, logout, refreshAccessToken } from "../api/auth";
+import type { UserResponsePrivate } from "../types/userResponse";
+import { AuthContext } from "./auth-context";
 
-export function AuthProvider({ children }: {children: ReactNode}) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserResponsePrivate | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true); // session restore in progress
 
   useEffect(() => {
     async function restoreSession() {
-      const refreshToken = localStorage.getItem("refresh_token")
+      const refreshToken = localStorage.getItem("refresh_token");
 
       if (!refreshToken) {
         setIsLoading(false);
@@ -33,13 +29,13 @@ export function AuthProvider({ children }: {children: ReactNode}) {
       } catch {
         localStorage.removeItem("refresh_token");
         setAccessToken(null);
-        setUser(null)
+        setUser(null);
       } finally {
         setIsLoading(false);
       }
     }
     restoreSession();
-  }, [])
+  }, []);
 
   function updateAccessToken(token: string) {
     setAccessToken(token);
@@ -72,15 +68,17 @@ export function AuthProvider({ children }: {children: ReactNode}) {
   }
 
   return (
-    <AuthContext.Provider value={{
-      user,
-      accessToken,
-      isLoading,
-      loginUser,
-      logoutUser,
-      updateAccessToken,
-      updateUser,
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        accessToken,
+        isLoading,
+        loginUser,
+        logoutUser,
+        updateAccessToken,
+        updateUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
