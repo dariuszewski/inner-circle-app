@@ -74,7 +74,6 @@ const router = createBrowserRouter([
       },
       {
         Component: GuestLayout,
-        hydrateFallbackElement: <LoadingScreen />,
         children: [
           {
             path: "/",

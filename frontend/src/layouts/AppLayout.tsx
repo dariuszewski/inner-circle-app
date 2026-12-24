@@ -1,4 +1,3 @@
-import LogoutIcon from "@mui/icons-material/Logout";
 import SettingsIcon from "@mui/icons-material/Settings";
 import {
   AppBar,
@@ -18,7 +17,7 @@ import { useAuth } from "../providers/useAuth";
 
 export default function AppLayout() {
   const navigate = useNavigate();
-  const { user, isLoading, logoutUser } = useAuth();
+  const { user, isLoading } = useAuth();
 
   if (isLoading) {
     return <LoadingScreen />;
@@ -72,11 +71,9 @@ export default function AppLayout() {
                 CIRCLE
               </Typography>
             </Box>
-            <Box sx={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>
-              <IconButton edge="end" aria-label="logout" onClick={logoutUser}>
-                <LogoutIcon />
-              </IconButton>
-            </Box>
+            <Box
+              sx={{ flex: 1, display: "flex", justifyContent: "flex-end" }}
+            ></Box>
           </Toolbar>
         </AppBar>
         <Divider sx={{ mb: 2, mt: 0 }} />

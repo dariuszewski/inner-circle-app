@@ -4,6 +4,7 @@ import BadgeIcon from "@mui/icons-material/Badge";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import GavelIcon from "@mui/icons-material/Gavel";
+import LogoutIcon from "@mui/icons-material/Logout";
 import PasswordIcon from "@mui/icons-material/Password";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import {
@@ -26,7 +27,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { requestAccountDeletion } from "../../api/user";
 import SlidingSnackbar from "../../components/SlidingSnackbar";
@@ -44,6 +45,7 @@ type DeletionResult = {
 export default function SettingsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [snackbar, setSnackbar] = useState<SnackbarState | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -91,7 +93,9 @@ export default function SettingsPage() {
         <IconButton
           edge="start"
           aria-label="close settings"
-          onClick={() => navigate("/collections")}
+          onClick={() =>
+            location.key === "default" ? navigate("/collections") : navigate(-1)
+          }
         >
           <CloseIcon />
         </IconButton>
@@ -176,6 +180,13 @@ export default function SettingsPage() {
             </ListItemIcon>
             <ListItemText>Privacy &amp; Terms</ListItemText>
             <ChevronRightIcon fontSize="small" color="action" />
+          </ListItemButton>
+          <Divider sx={{ my: 1 }} />
+          <ListItemButton onClick={() => void auth.logoutUser()}>
+            <ListItemIcon>
+              <LogoutIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Logout</ListItemText>
           </ListItemButton>
         </List>
       </Paper>
