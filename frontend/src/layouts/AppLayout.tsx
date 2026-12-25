@@ -12,7 +12,7 @@ import {
 import { Navigate, Outlet, useNavigate } from "react-router";
 
 import innerCircleLogo from "../assets/logo.svg";
-import LoadingScreen from "../components/LoadingScreen";
+import LoadingScreen from "../components/shared/LoadingScreen";
 import { useAuth } from "../providers/useAuth";
 
 export default function AppLayout() {

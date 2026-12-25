@@ -7,9 +7,9 @@ import type { SubmitEventHandler } from "react";
 import { useState } from "react";
 
 import { updateUserRequest } from "../../api/user";
-import AnimatedLogo from "../../components/AnimatedLogo";
-import CustomSubmitButton from "../../components/CustomSubmitButton";
-import SlidingSnackbar from "../../components/SlidingSnackbar";
+import AnimatedLogo from "../../components/shared/AnimatedLogo";
+import CustomSubmitButton from "../../components/shared/CustomSubmitButton";
+import SlidingSnackbar from "../../components/shared/SlidingSnackbar";
 import { useAuth } from "../../providers/useAuth";
 
 export default function UpdateProfilePage() {

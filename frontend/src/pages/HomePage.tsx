@@ -10,8 +10,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { useLoaderData } from "react-router";
 
-import AnimatedLogo from "../components/AnimatedLogo";
-import SlidingSnackbar from "../components/SlidingSnackbar";
+import AnimatedLogo from "../components/shared/AnimatedLogo";
+import SlidingSnackbar from "../components/shared/SlidingSnackbar";
 import type { RootData } from "../types/rootResponse";
 
 function HomePage() {

@@ -100,3 +100,21 @@ export async function deleteMedia({
 }) {
   await api.delete(`/api/media/${mediaId}`, { token: accessToken });
 }
+
+export async function fetchBlob(
+  url: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    signal: signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to load video: ${response.status}`);
+  }
+  return response.blob();
+}

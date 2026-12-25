@@ -1,25 +1,35 @@
-import { Box, Button, type ButtonProps } from "@mui/material";
+import { Box, IconButton, type IconButtonProps } from "@mui/material";
 import type { ReactNode } from "react";
 
-import innerCircleLogo from "../assets/logo.svg";
+import innerCircleLogo from "../../assets/logo.svg";
 
-type CustomSubmitButtonProps = {
-  isLoading: boolean;
+type CustomIconButtonProps = {
+  isLoading?: boolean;
+  ariaLabel: string;
   children: ReactNode;
-} & Omit<ButtonProps, "type" | "disabled">;
+} & IconButtonProps;
 
-export default function CustomSubmitButton({
-  isLoading,
+export default function CustomIconButton({
+  isLoading = false,
+  ariaLabel,
   children,
   ...buttonProps
-}: CustomSubmitButtonProps) {
+}: CustomIconButtonProps) {
   return (
-    <Button
-      type="submit"
-      variant="contained"
-      color="primary"
+    <IconButton
+      aria-label={ariaLabel}
       disabled={isLoading}
       {...buttonProps}
+      sx={{
+        backgroundColor: "primary.main",
+        color: "white",
+        width: 40,
+        height: 40,
+        "&:hover": {
+          backgroundColor: "primary.dark",
+        },
+        ...buttonProps.sx,
+      }}
     >
       {isLoading ? (
         <Box
@@ -42,6 +52,6 @@ export default function CustomSubmitButton({
       ) : (
         children
       )}
-    </Button>
+    </IconButton>
   );
 }

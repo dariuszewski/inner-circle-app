@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Link as RouterLink } from "react-router";
 
 import { getCurrentUser, login } from "../../api/auth";
-import AnimatedLogo from "../../components/AnimatedLogo";
-import SlidingSnackbar from "../../components/SlidingSnackbar";
+import AnimatedLogo from "../../components/shared/AnimatedLogo";
+import SlidingSnackbar from "../../components/shared/SlidingSnackbar";
 import { useAuth } from "../../providers/useAuth";
 
 export default function LoginPage() {

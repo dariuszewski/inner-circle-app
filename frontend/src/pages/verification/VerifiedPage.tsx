@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 
 import { verifyVerificationToken } from "../../api/verification";
-import AnimatedLogo from "../../components/AnimatedLogo";
+import AnimatedLogo from "../../components/shared/AnimatedLogo";
 
 type VerificationStatus = "pending" | "success" | "error";
 

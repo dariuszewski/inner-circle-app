@@ -30,7 +30,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { requestAccountDeletion } from "../../api/user";
-import SlidingSnackbar from "../../components/SlidingSnackbar";
+import SlidingSnackbar from "../../components/shared/SlidingSnackbar";
 import { useAuth } from "../../providers/useAuth";
 
 type SnackbarState = {

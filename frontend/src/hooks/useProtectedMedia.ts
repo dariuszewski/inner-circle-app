@@ -1,67 +1,88 @@
 import { useEffect, useState } from "react";
 
+import { fetchBlob } from "../api/media";
 import { useAuth } from "../providers/useAuth";
 
-const imageCache = new Map<string, string>();
+const mediaCache = new Map<string, string>();
 
-export function useProtectedMediaState(url?: string | null) {
-  const auth = useAuth();
-  const cachedImage = url ? (imageCache.get(url) ?? null) : null;
-  const [imageUrl, setImageUrl] = useState<string | null>(cachedImage);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+export function useProtectedMediaState(
+  url?: string | null,
+  cache: boolean = true,
+) {
+  const { accessToken, user } = useAuth();
+
+  const cacheKey = url && user ? `${user.id}:${url}` : null;
+
+  const cachedUrl =
+    cache && cacheKey && accessToken
+      ? (mediaCache.get(cacheKey) ?? null)
+      : null;
+
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    if (!url || !auth.accessToken) {
-      return;
-    }
+    if (!url || !accessToken || !cacheKey) return;
 
-    const cached = imageCache.get(url);
+    if (cache && mediaCache.has(cacheKey)) return;
 
-    if (cached) {
-      return;
-    }
-
-    const imageUrl = url;
     const controller = new AbortController();
+    let objectUrl: string | null = null;
 
-    async function fetchImage() {
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+
+      setMediaUrl(null);
+      setIsLoading(true);
+      setHasError(false);
+    });
+
+    async function loadMedia() {
+      if (!url || !accessToken || !cacheKey) return;
+
       try {
-        const response = await fetch(imageUrl, {
-          headers: {
-            Authorization: `Bearer ${auth.accessToken}`,
-          },
-          signal: controller.signal,
-        });
+        const blob = await fetchBlob(url, accessToken, controller.signal);
 
-        if (!response.ok) {
-          throw new Error(`Failed to load image: ${response.status}`);
+        if (controller.signal.aborted) return;
+
+        if (cache && mediaCache.has(cacheKey)) {
+          objectUrl = mediaCache.get(cacheKey)!;
+        } else {
+          objectUrl = URL.createObjectURL(blob);
+
+          if (cache) {
+            mediaCache.set(cacheKey, objectUrl);
+          }
         }
 
-        const blob = await response.blob();
-        const objectUrl = URL.createObjectURL(blob);
-
-        imageCache.set(imageUrl, objectUrl);
-        setImageUrl(objectUrl);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
+        setMediaUrl(objectUrl);
+      } catch {
+        if (!controller.signal.aborted) {
+          setHasError(true);
         }
-
-        setImageUrl(null);
-        setFailedUrl(imageUrl);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }
 
-    fetchImage();
+    void loadMedia();
 
     return () => {
       controller.abort();
+
+      if (!cache && objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-  }, [url, auth.accessToken]);
+  }, [url, accessToken, cacheKey, cache]);
 
   return {
-    url: cachedImage ?? imageUrl,
-    hasError: !!url && failedUrl === url,
+    url: url && accessToken ? (cachedUrl ?? mediaUrl) : null,
+    isLoading: Boolean(url && accessToken && !cachedUrl && isLoading),
+    hasError: Boolean(url && (!accessToken || (!cachedUrl && hasError))),
   };
 }
 

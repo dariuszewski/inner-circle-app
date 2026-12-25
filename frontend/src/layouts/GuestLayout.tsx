@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 
-import LoadingScreen from "../components/LoadingScreen";
+import LoadingScreen from "../components/shared/LoadingScreen";
 import { useAuth } from "../providers/useAuth";
 
 export default function GuestLayout() {

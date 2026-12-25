@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
-import LoadingScreen from "./components/LoadingScreen.tsx";
+import LoadingScreen from "./components/shared/LoadingScreen.tsx";
 import AppLayout from "./layouts/AppLayout.tsx";
 import GuestLayout from "./layouts/GuestLayout.tsx";
 import RootLayout from "./layouts/RootLayout.tsx";

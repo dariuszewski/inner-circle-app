@@ -7,9 +7,9 @@ import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 
-import type { MediaFilters, MediaTypeFilter } from "../types/mediaFilters";
-import type { UserResponsePublic } from "../types/userResponse";
-import { autocompleteSlotProps, menuProps } from "./filterMenuStyles";
+import type { MediaFilters, MediaTypeFilter } from "../../types/mediaFilters";
+import type { UserResponsePublic } from "../../types/userResponse";
+import { autocompleteSlotProps, menuProps } from "../shared/filterMenuStyles";
 
 const fieldSx = { flex: "1 1 160px", minWidth: 140 };
 

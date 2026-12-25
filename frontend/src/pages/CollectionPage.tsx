@@ -31,14 +31,14 @@ import {
   updateCollection,
 } from "../api/collection";
 import { deleteMedia, uploadMedia } from "../api/media";
-import CollectionItem from "../components/CollectionItem";
-import CustomIconButton from "../components/CustomIconButton";
-import EditCollectionDialog from "../components/EditCollectionDialog";
-import InviteDialog from "../components/InviteDialog";
-import MediaFilterBar from "../components/MediaFilterBar";
-import MediaGalleryViewer from "../components/MediaGalleryViewer";
-import MembersSummary from "../components/MembersSummary";
-import SlidingSnackbar from "../components/SlidingSnackbar";
+import CollectionItem from "../components/collection/CollectionItem";
+import EditCollectionDialog from "../components/collection/EditCollectionDialog";
+import InviteDialog from "../components/collection/InviteDialog";
+import MediaFilterBar from "../components/collection/MediaFilterBar";
+import MembersSummary from "../components/collection/MembersSummary";
+import MediaGalleryViewer from "../components/mediaViewer/MediaGalleryViewer";
+import CustomIconButton from "../components/shared/CustomIconButton";
+import SlidingSnackbar from "../components/shared/SlidingSnackbar";
 import { useCollection } from "../hooks/useCollection";
 import { useAuth } from "../providers/useAuth";
 import { defaultMediaFilters, type MediaFilters } from "../types/mediaFilters";

@@ -1,6 +1,6 @@
 import { Box, Button, Typography } from "@mui/material";
 
-import AnimatedLogo from "../components/AnimatedLogo";
+import AnimatedLogo from "../components/shared/AnimatedLogo";
 
 function NotFoundPage() {
   return (

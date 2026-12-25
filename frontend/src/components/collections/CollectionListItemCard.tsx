@@ -6,8 +6,8 @@ import CardContent from "@mui/material/CardContent";
 import Typography from "@mui/material/Typography";
 import { useNavigate } from "react-router";
 
-import logo from "../assets/logo.svg";
-import { useProtectedMedia } from "../hooks/useProtectedMedia";
+import logo from "../../assets/logo.svg";
+import { useProtectedMedia } from "../../hooks/useProtectedMedia";
 
 type CollectionListItemCardProps = {
   id: number;

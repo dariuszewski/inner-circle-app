@@ -13,8 +13,8 @@ import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router";
 
 import { register } from "../../api/auth";
-import AnimatedLogo from "../../components/AnimatedLogo";
-import SlidingSnackbar from "../../components/SlidingSnackbar";
+import AnimatedLogo from "../../components/shared/AnimatedLogo";
+import SlidingSnackbar from "../../components/shared/SlidingSnackbar";
 
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
