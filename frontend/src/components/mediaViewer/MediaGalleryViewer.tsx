@@ -1,50 +1,23 @@
-import ChatBubbleIcon from "@mui/icons-material/ChatBubble";
-import CloseIcon from "@mui/icons-material/Close";
-import DeleteIcon from "@mui/icons-material/Delete";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import ListIcon from "@mui/icons-material/List";
-import NavigateBeforeIcon from "@mui/icons-material/NavigateBefore";
-import NavigateNextIcon from "@mui/icons-material/NavigateNext";
-import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
-import SendIcon from "@mui/icons-material/Send";
-import StarBorderIcon from "@mui/icons-material/StarBorder";
-import VideoFileIcon from "@mui/icons-material/VideoFile";
-import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
-import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
-import { type SubmitEventHandler, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   createMediaComment,
   createMediaReaction,
   deleteMediaComment,
   deleteMediaReaction,
-  getMediaDetails,
 } from "../../api/media";
-import { useProtectedMedia } from "../../hooks/useProtectedMedia";
+import { useMediaDetails } from "../../hooks/useMediaDetails";
 import { useAuth } from "../../providers/useAuth";
 import type {
   MediaRetrieve,
-  MediaRetrieveDetailed,
   ReactionType,
 } from "../../types/collectionResponse";
-import GalleryMedia from "./GalleryMedia";
-import MediaCommentItem from "./MediaComment";
-import UploaderDetails from "./UploaderDetails";
+import MediaGalleryComment from "./MediaGalleryComment";
+import MediaGalleryFooter from "./MediaGalleryFooter";
+import MediaGalleryHeader from "./MediaGalleryHeader";
+import MediaGalleryNavigation from "./MediaGalleryNavigation";
 
 type MediaGalleryViewerProps = {
   media: MediaRetrieve[];
@@ -57,19 +30,6 @@ type MediaGalleryViewerProps = {
   isModerator: boolean;
 };
 
-const reactionOptions: {
-  type: ReactionType;
-  label: string;
-  emoji: string;
-}[] = [
-  { type: "like", label: "Like", emoji: "👍" },
-  { type: "love", label: "Love", emoji: "❤️" },
-  { type: "haha", label: "Haha", emoji: "😂" },
-  { type: "wow", label: "Wow", emoji: "😮" },
-  { type: "sad", label: "Sad", emoji: "😢" },
-  { type: "angry", label: "Angry", emoji: "😡" },
-];
-
 export default function MediaGalleryViewer({
   media,
   activeIndex,
@@ -80,29 +40,21 @@ export default function MediaGalleryViewer({
   coverImageId,
   isModerator,
 }: MediaGalleryViewerProps) {
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const auth = useAuth();
+
   const isOpen =
     activeIndex !== null && activeIndex >= 0 && activeIndex < media.length;
   const selectedMedia =
     isOpen && activeIndex !== null ? media[activeIndex] : null;
-  const commentPreviewUrl = useProtectedMedia(
-    selectedMedia?.media_type === "image" ? selectedMedia.media_url : undefined,
-  );
-  const [details, setDetails] = useState<MediaRetrieveDetailed | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
   const [detailsVersion, setDetailsVersion] = useState(0);
+  const {
+    data: details,
+    isLoading: detailsLoading,
+    error: detailsError,
+  } = useMediaDetails(selectedMedia?.id, detailsVersion);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
-  const [commentText, setCommentText] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [reactionMenuAnchor, setReactionMenuAnchor] =
-    useState<HTMLElement | null>(null);
-  const [actionsMenuAnchor, setActionsMenuAnchor] =
-    useState<HTMLElement | null>(null);
-  const [coverConfirmOpen, setCoverConfirmOpen] = useState(false);
   const canDelete =
     selectedMedia !== null &&
     (isModerator || selectedMedia.uploaded_by?.id === auth.user?.id);
@@ -116,48 +68,11 @@ export default function MediaGalleryViewer({
     (reaction) => reaction.user.id === auth.user?.id,
   );
 
-  useEffect(() => {
-    if (!isOpen || !selectedMedia || !auth.accessToken) return;
-
-    const controller = new AbortController();
-    queueMicrotask(() => {
-      if (controller.signal.aborted) return;
-      setDetails(null);
-      setDetailsLoading(true);
-      setDetailsError(null);
-    });
-
-    getMediaDetails({
-      mediaId: selectedMedia.id,
-      accessToken: auth.accessToken,
-      signal: controller.signal,
-    })
-      .then((mediaDetails) => {
-        if (!controller.signal.aborted) setDetails(mediaDetails);
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setDetailsError(
-            error instanceof Error
-              ? error.message
-              : "Failed to load media details",
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDetailsLoading(false);
-      });
-
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.accessToken, detailsVersion, isOpen, selectedMedia?.id]);
-
   async function handleReactionSelection(type: ReactionType) {
     if (!selectedMedia || !auth.accessToken || actionLoading) return;
 
     setActionLoading(true);
     setActionError(null);
-    setReactionMenuAnchor(null);
     try {
       if (currentReaction) {
         await deleteMediaReaction({
@@ -188,13 +103,8 @@ export default function MediaGalleryViewer({
     }
   }
 
-  const handleCommentSubmit: SubmitEventHandler<HTMLFormElement> = async (
-    event,
-  ) => {
-    event.preventDefault();
-    const content = commentText.trim();
-    if (!selectedMedia || !auth.accessToken || !content || actionLoading)
-      return;
+  async function handleCommentSubmit(content: string) {
+    if (!selectedMedia || !auth.accessToken || actionLoading) return false;
 
     setActionLoading(true);
     setActionError(null);
@@ -204,30 +114,32 @@ export default function MediaGalleryViewer({
         content,
         accessToken: auth.accessToken,
       });
-      setCommentText("");
       setDetailsVersion((version) => version + 1);
+      return true;
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Failed to post comment",
       );
+      return false;
     } finally {
       setActionLoading(false);
     }
-  };
+  }
 
   async function handleCommentDelete(commentId: number) {
-    if (!auth.accessToken || actionLoading) return;
+    if (!auth.accessToken || actionLoading) return false;
 
     setActionLoading(true);
     setActionError(null);
     try {
       await deleteMediaComment({ commentId, accessToken: auth.accessToken });
-      setCommentToDelete(null);
       setDetailsVersion((version) => version + 1);
+      return true;
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Failed to delete comment",
       );
+      return false;
     } finally {
       setActionLoading(false);
     }
@@ -261,24 +173,6 @@ export default function MediaGalleryViewer({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeIndex, isOpen, media.length, onNavigate]);
-
-  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
-    const start = touchStart.current;
-    touchStart.current = null;
-    if (!start || activeIndex === null) return;
-
-    const touch = event.changedTouches[0];
-    const deltaX = touch.clientX - start.x;
-    const deltaY = touch.clientY - start.y;
-    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2)
-      return;
-
-    if (deltaX < 0 && activeIndex < media.length - 1) {
-      onNavigate(activeIndex + 1);
-    } else if (deltaX > 0 && activeIndex > 0) {
-      onNavigate(activeIndex - 1);
-    }
-  }
 
   return (
     <Dialog
@@ -316,620 +210,51 @@ export default function MediaGalleryViewer({
               pb: { xs: "max(env(safe-area-inset-bottom, 0px), 4px)", sm: 2 },
             }}
           >
-            <Box
-              sx={{
-                width: "100%",
-                minHeight: { xs: 44, sm: 56 },
-                px: { xs: 2, sm: 0 },
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              {canDelete || canSetCover ? (
-                <IconButton
-                  aria-label="Media actions"
-                  disableRipple
-                  onClick={(event) => setActionsMenuAnchor(event.currentTarget)}
-                  sx={{
-                    color: "common.white",
-                    backgroundColor: "transparent",
-                    "&:hover": { backgroundColor: "transparent" },
-                    "&:active": { backgroundColor: "transparent" },
-                  }}
-                >
-                  <ListIcon />
-                </IconButton>
-              ) : (
-                <Box />
-              )}
-              <Typography
-                variant="body2"
-                aria-live="polite"
-                sx={{
-                  position: "absolute",
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  color: "common.white",
-                }}
-              >
-                {activeIndex + 1} / {media.length}
-              </Typography>
-              <IconButton
-                aria-label="Close media gallery"
-                disableRipple
-                onClick={onClose}
-                sx={{
-                  color: "common.white",
-                  backgroundColor: "transparent",
-                  "&:hover": { backgroundColor: "transparent" },
-                  "&:active": { backgroundColor: "transparent" },
-                }}
-              >
-                <CloseIcon />
-              </IconButton>
-            </Box>
+            <MediaGalleryHeader
+              currentIndex={activeIndex}
+              total={media.length}
+              canDelete={canDelete}
+              canSetCover={canSetCover}
+              isCurrentCover={selectedMedia.id === coverImageId}
+              onDelete={() => onDelete(selectedMedia)}
+              onSetCover={() => onSetCover(selectedMedia)}
+              onClose={onClose}
+            />
 
-            <Box
-              sx={{
-                position: "relative",
-                flex: 1,
-                minHeight: 0,
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Box
-                key={selectedMedia.id}
-                sx={{
-                  width: "100%",
-                  height: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  touchAction: "pan-y",
-                }}
-                onTouchStart={(event) => {
-                  const touch = event.touches[0];
-                  touchStart.current = { x: touch.clientX, y: touch.clientY };
-                }}
-                onTouchEnd={handleTouchEnd}
-                onTouchCancel={() => {
-                  touchStart.current = null;
-                }}
-              >
-                <GalleryMedia media={selectedMedia} />
-              </Box>
-              {media.length > 1 && (
-                <>
-                  <IconButton
-                    aria-label="Previous media"
-                    disableRipple
-                    disabled={activeIndex === 0}
-                    onClick={() => onNavigate(activeIndex - 1)}
-                    sx={{
-                      position: "absolute",
-                      left: { xs: 0, sm: 2 },
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      width: 48,
-                      height: 48,
-                      color: "common.white",
-                      backgroundColor: "transparent",
-                      "&:hover": { backgroundColor: "transparent" },
-                      "&:active": { backgroundColor: "transparent" },
-                      "&.Mui-disabled": { color: "rgba(255,255,255,0.3)" },
-                    }}
-                  >
-                    <NavigateBeforeIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label="Next media"
-                    disableRipple
-                    disabled={activeIndex === media.length - 1}
-                    onClick={() => onNavigate(activeIndex + 1)}
-                    sx={{
-                      position: "absolute",
-                      right: { xs: 0, sm: 2 },
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      width: 48,
-                      height: 48,
-                      color: "common.white",
-                      backgroundColor: "transparent",
-                      "&:hover": { backgroundColor: "transparent" },
-                      "&:active": { backgroundColor: "transparent" },
-                      "&.Mui-disabled": { color: "rgba(255,255,255,0.3)" },
-                    }}
-                  >
-                    <NavigateNextIcon />
-                  </IconButton>
-                </>
-              )}
-            </Box>
+            <MediaGalleryNavigation
+              media={media}
+              activeIndex={activeIndex}
+              onNavigate={onNavigate}
+            />
 
-            <Box
-              sx={{
-                flexShrink: 0,
-                minHeight: { xs: 56, sm: 80 },
-                width: "100%",
-                px: { xs: 2, sm: 0 },
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 1,
-                color: "common.white",
-              }}
-            >
-              <Box sx={{ minWidth: 0, flex: 1 }}>
-                <UploaderDetails key={selectedMedia.id} media={selectedMedia} />
-              </Box>
-              <Box
-                sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}
-              >
-                <IconButton
-                  aria-label="Choose a reaction"
-                  disabled={!currentDetails || detailsLoading || actionLoading}
-                  onClick={(event) =>
-                    setReactionMenuAnchor(event.currentTarget)
-                  }
-                  sx={{
-                    color: currentReaction ? "error.light" : "common.white",
-                    backgroundColor: "grey.900",
-                    "&:hover": { backgroundColor: "grey.800" },
-                    "&:active": { backgroundColor: "grey.800" },
-                    "&.Mui-disabled": {
-                      backgroundColor: "grey.900",
-                      color: "grey.600",
-                    },
-                  }}
-                >
-                  <Badge
-                    badgeContent={currentDetails?.reactions.length ?? 0}
-                    color="error"
-                  >
-                    {currentReaction ? (
-                      <FavoriteIcon />
-                    ) : (
-                      <FavoriteBorderIcon />
-                    )}
-                  </Badge>
-                </IconButton>
-                <IconButton
-                  aria-label="Open comments"
-                  disabled={!currentDetails && !detailsError}
-                  onClick={() => setCommentsOpen(true)}
-                  sx={{
-                    color: "common.white",
-                    backgroundColor: "grey.900",
-                    "&:hover": { backgroundColor: "grey.800" },
-                    "&:active": { backgroundColor: "grey.800" },
-                    "&.Mui-disabled": {
-                      backgroundColor: "grey.900",
-                      color: "grey.600",
-                    },
-                  }}
-                >
-                  <Badge
-                    badgeContent={currentDetails?.comments.length ?? 0}
-                    color="primary"
-                  >
-                    <ChatBubbleIcon />
-                  </Badge>
-                </IconButton>
-              </Box>
-            </Box>
-            <Menu
-              anchorEl={actionsMenuAnchor}
-              open={Boolean(actionsMenuAnchor)}
-              onClose={() => setActionsMenuAnchor(null)}
-              slotProps={{
-                paper: {
-                  sx: {
-                    backgroundColor: "grey.900",
-                    backgroundImage: "none",
-                    color: "common.white",
-                    "& .MuiMenuItem-root:hover": {
-                      backgroundColor: "grey.800",
-                    },
-                  },
-                },
-              }}
-            >
-              {canSetCover && (
-                <MenuItem
-                  disabled={selectedMedia.id === coverImageId}
-                  onClick={() => {
-                    setActionsMenuAnchor(null);
-                    setCoverConfirmOpen(true);
-                  }}
-                >
-                  <ListItemIcon sx={{ color: "inherit" }}>
-                    <StarBorderIcon fontSize="small" />
-                  </ListItemIcon>
-                  {selectedMedia.id === coverImageId
-                    ? "Current cover image"
-                    : "Set as cover image"}
-                </MenuItem>
-              )}
-              {canDelete && (
-                <MenuItem
-                  onClick={() => {
-                    setActionsMenuAnchor(null);
-                    onDelete(selectedMedia);
-                  }}
-                  sx={{ color: "error.light" }}
-                >
-                  <ListItemIcon sx={{ color: "inherit" }}>
-                    <DeleteIcon fontSize="small" />
-                  </ListItemIcon>
-                  Delete
-                </MenuItem>
-              )}
-            </Menu>
-            <Dialog
-              open={coverConfirmOpen}
-              onClose={() => setCoverConfirmOpen(false)}
-            >
-              <DialogTitle>Set as cover image?</DialogTitle>
-              <DialogContent>
-                <DialogContentText>
-                  This picture will replace the current cover image of the
-                  collection.
-                </DialogContentText>
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setCoverConfirmOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="contained"
-                  onClick={() => {
-                    setCoverConfirmOpen(false);
-                    onSetCover(selectedMedia);
-                  }}
-                >
-                  Set as cover
-                </Button>
-              </DialogActions>
-            </Dialog>
-            <Menu
-              anchorEl={reactionMenuAnchor}
-              open={Boolean(reactionMenuAnchor)}
-              onClose={() => setReactionMenuAnchor(null)}
-              slotProps={{
-                paper: {
-                  sx: {
-                    backgroundColor: "grey.900",
-                    backgroundImage: "none",
-                    width: 320,
-                    maxWidth: "calc(100vw - 24px)",
-                    maxHeight: "min(60dvh, 420px)",
-                    color: "common.white",
-                    "& .MuiMenuItem-root:hover": {
-                      backgroundColor: "grey.800",
-                    },
-                    "& .MuiMenuItem-root.Mui-selected": {
-                      backgroundColor: "grey.800",
-                    },
-                    "& .MuiMenuItem-root.Mui-selected:hover": {
-                      backgroundColor: "grey.700",
-                    },
-                  },
-                },
-              }}
-            >
-              {reactionOptions.map((option) => {
-                const reactionsForType =
-                  currentDetails?.reactions.filter(
-                    (reaction) => reaction.type === option.type,
-                  ) ?? [];
-
-                return (
-                  <MenuItem
-                    key={option.type}
-                    selected={currentReaction?.type === option.type}
-                    disabled={actionLoading}
-                    onClick={() => void handleReactionSelection(option.type)}
-                    sx={{ py: 0.75 }}
-                  >
-                    <Box sx={{ minWidth: 0, width: "100%" }}>
-                      <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 1 }}
-                      >
-                        <Box component="span" aria-hidden="true">
-                          {option.emoji}
-                        </Box>
-                        <Typography component="span" sx={{ flex: 1 }}>
-                          {option.label}
-                        </Typography>
-                        <Typography
-                          component="span"
-                          variant="body2"
-                          sx={{ fontWeight: 700 }}
-                        >
-                          {reactionsForType.length}
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </MenuItem>
-                );
-              })}
-            </Menu>
-            {actionError && !commentsOpen && (
-              <Typography role="alert" variant="caption" color="error.light">
-                {actionError}
-              </Typography>
-            )}
+            <MediaGalleryFooter
+              media={selectedMedia}
+              details={currentDetails}
+              currentUserId={auth.user?.id}
+              detailsLoading={detailsLoading}
+              detailsError={detailsError}
+              actionLoading={actionLoading}
+              actionError={actionError}
+              commentsOpen={commentsOpen}
+              onReaction={handleReactionSelection}
+              onOpenComments={() => setCommentsOpen(true)}
+            />
           </Box>
-          <Dialog
+          <MediaGalleryComment
             open={commentsOpen}
+            media={selectedMedia}
+            details={currentDetails}
+            detailsLoading={detailsLoading}
+            detailsError={detailsError}
+            actionLoading={actionLoading}
+            actionError={actionError}
+            currentUserId={auth.user?.id}
+            canComment={Boolean(auth.accessToken)}
             onClose={() => setCommentsOpen(false)}
-            fullWidth
-            maxWidth="sm"
-            sx={{
-              zIndex: (theme) => theme.zIndex.modal + 1,
-              "& .MuiDialog-container": { alignItems: "flex-end" },
-              "& .MuiDialog-paper": {
-                position: "absolute",
-                bottom: 0,
-                m: 0,
-                width: "100%",
-                maxWidth: 600,
-                height: "min(70dvh, 560px)",
-                maxHeight: "80dvh",
-                borderRadius: "16px 16px 0 0",
-                overflow: "hidden",
-                backgroundColor: "grey.900",
-                backgroundImage: "none",
-                color: "common.white",
-              },
-            }}
-          >
-            <Box
-              sx={{
-                height: "100%",
-                display: "flex",
-                flexDirection: "column",
-                pt: 1,
-                pb: "max(env(safe-area-inset-bottom, 0px), 12px)",
-              }}
-            >
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  px: 2,
-                  pb: 1,
-                }}
-              >
-                <Typography variant="h6" color="common.white">
-                  Comments
-                </Typography>
-                <IconButton
-                  aria-label="Close comments"
-                  onClick={() => setCommentsOpen(false)}
-                  sx={{
-                    color: "grey.300",
-                    "&:hover": { backgroundColor: "grey.800" },
-                  }}
-                >
-                  <CloseIcon />
-                </IconButton>
-              </Box>
-              <Divider sx={{ borderColor: "rgba(255,255,255,0.14)" }} />
-              <Box
-                sx={{
-                  flex: 1,
-                  minHeight: 0,
-                  overflowY: "auto",
-                  px: 2,
-                  py: 1.5,
-                }}
-              >
-                {detailsLoading ? (
-                  <Box
-                    sx={{ display: "flex", justifyContent: "center", py: 3 }}
-                  >
-                    <CircularProgress size={24} />
-                  </Box>
-                ) : detailsError ? (
-                  <Typography color="error" role="alert">
-                    {detailsError}
-                  </Typography>
-                ) : currentDetails?.comments.length ? (
-                  <Box
-                    sx={{ display: "flex", flexDirection: "column", gap: 2 }}
-                  >
-                    {currentDetails.comments.map((comment) => (
-                      <MediaCommentItem
-                        key={comment.id}
-                        comment={comment}
-                        canDelete={comment.author?.id === auth.user?.id}
-                        deleteDisabled={actionLoading}
-                        onDelete={(commentId) => {
-                          setActionError(null);
-                          setCommentToDelete(commentId);
-                        }}
-                      />
-                    ))}
-                  </Box>
-                ) : (
-                  <Typography variant="body2" color="grey.400">
-                    No comments yet.
-                  </Typography>
-                )}
-              </Box>
-              {actionError && (
-                <Typography
-                  role="alert"
-                  color="error"
-                  variant="caption"
-                  sx={{ px: 2 }}
-                >
-                  {actionError}
-                </Typography>
-              )}
-              <Box
-                component="form"
-                onSubmit={handleCommentSubmit}
-                sx={{
-                  width: "100%",
-                  boxSizing: "border-box",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1,
-                  pl: 2,
-                  pr: 1,
-                  pt: 1,
-                }}
-              >
-                {selectedMedia.media_type === "image" && commentPreviewUrl ? (
-                  <Box
-                    component="img"
-                    src={commentPreviewUrl}
-                    alt="Photo being commented on"
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      flexShrink: 0,
-                      objectFit: "cover",
-                      borderRadius: 1,
-                    }}
-                  />
-                ) : selectedMedia.media_type === "video" ? (
-                  <Box
-                    aria-label="Video being commented on"
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      flexShrink: 0,
-                      display: "grid",
-                      placeItems: "center",
-                      color: "grey.300",
-                      backgroundColor: "grey.800",
-                      borderRadius: 1,
-                    }}
-                  >
-                    <VideoFileIcon fontSize="small" />
-                  </Box>
-                ) : selectedMedia.media_type === "pdf" ? (
-                  <Box
-                    aria-label="PDF being commented on"
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      flexShrink: 0,
-                      display: "grid",
-                      placeItems: "center",
-                      color: "error.light",
-                      backgroundColor: "grey.800",
-                      borderRadius: 1,
-                    }}
-                  >
-                    <PictureAsPdfIcon fontSize="small" />
-                  </Box>
-                ) : null}
-                <TextField
-                  value={commentText}
-                  onChange={(event) => setCommentText(event.target.value)}
-                  placeholder="Write a comment"
-                  aria-label="Write a comment"
-                  size="small"
-                  multiline
-                  maxRows={2}
-                  disabled={actionLoading || !auth.accessToken}
-                  slotProps={{ htmlInput: { maxLength: 1000 } }}
-                  sx={{
-                    minWidth: 0,
-                    width: 0,
-                    flex: "1 1 0%",
-                    "& .MuiInputBase-root": {
-                      color: "common.white",
-                      backgroundColor: "grey.800",
-                    },
-                    "& .MuiOutlinedInput-notchedOutline": {
-                      borderColor: "grey.700",
-                    },
-                    "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline":
-                      {
-                        borderColor: "grey.500",
-                      },
-                    "& .MuiInputBase-input::placeholder": {
-                      color: "grey.400",
-                      opacity: 1,
-                    },
-                  }}
-                />
-                <IconButton
-                  type="submit"
-                  aria-label="Post comment"
-                  disabled={
-                    !commentText.trim() || actionLoading || !auth.accessToken
-                  }
-                  color="primary"
-                  sx={{ width: 40, height: 40, flexShrink: 0 }}
-                >
-                  <SendIcon />
-                </IconButton>
-              </Box>
-            </Box>
-          </Dialog>
-          <Dialog
-            open={commentToDelete !== null}
-            onClose={() => {
-              if (!actionLoading) {
-                setCommentToDelete(null);
-                setActionError(null);
-              }
-            }}
-            sx={{
-              zIndex: (theme) => theme.zIndex.modal + 2,
-              "& .MuiDialog-paper": {
-                backgroundColor: "grey.900",
-                backgroundImage: "none",
-                color: "common.white",
-              },
-            }}
-          >
-            <DialogTitle>Delete this comment?</DialogTitle>
-            <DialogContent>
-              <DialogContentText sx={{ color: "grey.300" }}>
-                Are you sure you want to permanently delete this comment?
-              </DialogContentText>
-              {actionError && (
-                <Typography role="alert" color="error.light" sx={{ mt: 1 }}>
-                  {actionError}
-                </Typography>
-              )}
-            </DialogContent>
-            <DialogActions>
-              <Button
-                onClick={() => {
-                  setCommentToDelete(null);
-                  setActionError(null);
-                }}
-                disabled={actionLoading}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={() => {
-                  if (commentToDelete !== null) {
-                    void handleCommentDelete(commentToDelete);
-                  }
-                }}
-                color="error"
-                variant="contained"
-                disabled={actionLoading}
-              >
-                {actionLoading ? "Deleting..." : "Delete comment"}
-              </Button>
-            </DialogActions>
-          </Dialog>
+            onClearError={() => setActionError(null)}
+            onSubmit={handleCommentSubmit}
+            onDelete={handleCommentDelete}
+          />
         </>
       )}
     </Dialog>

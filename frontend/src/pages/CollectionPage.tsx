@@ -1,11 +1,4 @@
-import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import EditIcon from "@mui/icons-material/Edit";
-import FilterAltIcon from "@mui/icons-material/FilterAlt";
-import LogoutIcon from "@mui/icons-material/Logout";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import PersonAddAltIcon from "@mui/icons-material/PersonAddAlt";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -17,7 +10,6 @@ import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import Pagination from "@mui/material/Pagination";
-import Popover from "@mui/material/Popover";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Typography from "@mui/material/Typography";
@@ -32,22 +24,16 @@ import {
 } from "../api/collection";
 import { deleteMedia, uploadMedia } from "../api/media";
 import CollectionItem from "../components/collection/CollectionItem";
+import CollectionMenu from "../components/collection/CollectionMenu";
 import EditCollectionDialog from "../components/collection/EditCollectionDialog";
 import InviteDialog from "../components/collection/InviteDialog";
 import MediaFilterBar from "../components/collection/MediaFilterBar";
 import MembersSummary from "../components/collection/MembersSummary";
 import MediaGalleryViewer from "../components/mediaViewer/MediaGalleryViewer";
-import CustomIconButton from "../components/shared/CustomIconButton";
 import SlidingSnackbar from "../components/shared/SlidingSnackbar";
 import { useCollection } from "../hooks/useCollection";
 import { useAuth } from "../providers/useAuth";
 import { defaultMediaFilters, type MediaFilters } from "../types/mediaFilters";
-
-const dangerButtonSx = {
-  backgroundColor: "error.main",
-  color: "error.contrastText",
-  "&:hover": { backgroundColor: "error.dark" },
-};
 
 function CollectionPage() {
   const { collectionId } = useParams<{ collectionId: string }>();
@@ -76,9 +62,6 @@ function CollectionPage() {
   const [deletingCollection, setDeletingCollection] = useState(false);
   const [keepMedia, setKeepMedia] = useState(true);
   const [filterBarOpen, setFilterBarOpen] = useState(false);
-  const [controlsAnchor, setControlsAnchor] = useState<HTMLElement | null>(
-    null,
-  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [snackbar, setSnackbar] = useState<{
     message: string;
@@ -307,103 +290,20 @@ function CollectionPage() {
           </Typography>
         </Box>
 
-        <CustomIconButton
-          id="collection-controls-button"
-          ariaLabel="collection controls"
-          aria-haspopup="dialog"
-          aria-expanded={Boolean(controlsAnchor)}
-          aria-controls={
-            controlsAnchor ? "collection-controls-menu" : undefined
-          }
-          onClick={(event) => setControlsAnchor(event.currentTarget)}
-        >
-          <MoreVertIcon />
-        </CustomIconButton>
-        <Popover
-          anchorEl={controlsAnchor}
-          open={Boolean(controlsAnchor)}
-          onClose={() => setControlsAnchor(null)}
-          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-          transformOrigin={{ vertical: "top", horizontal: "center" }}
-          marginThreshold={8}
-          slotProps={{
-            paper: {
-              id: "collection-controls-menu",
-              role: "dialog",
-              "aria-label": "Collection controls",
-              sx: {
-                borderRadius: 999,
-                mt: 0.5,
-                background: (theme) => theme.palette.background.paper,
-              },
-            },
+        <CollectionMenu
+          isModerator={isModerator}
+          isOwner={isOwner}
+          uploading={uploading}
+          onEdit={() => setEditDialogOpen(true)}
+          onToggleFilters={() => setFilterBarOpen((open) => !open)}
+          onAddMedia={() => fileInputRef.current?.click()}
+          onInvite={() => setInviteDialogOpen(true)}
+          onLeave={() => {
+            setKeepMedia(true);
+            setLeaveDialogOpen(true);
           }}
-        >
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1, p: 1 }}>
-            {isModerator && (
-              <CustomIconButton
-                ariaLabel="update"
-                onClick={() => {
-                  setControlsAnchor(null);
-                  setEditDialogOpen(true);
-                }}
-              >
-                <EditIcon />
-              </CustomIconButton>
-            )}
-            <CustomIconButton
-              ariaLabel="sort and filter"
-              onClick={() => {
-                setControlsAnchor(null);
-                setFilterBarOpen((open) => !open);
-              }}
-            >
-              <FilterAltIcon />
-            </CustomIconButton>
-            <CustomIconButton
-              ariaLabel="add media"
-              isLoading={uploading}
-              onClick={() => {
-                fileInputRef.current?.click();
-                setControlsAnchor(null);
-              }}
-            >
-              <AddPhotoAlternateIcon />
-            </CustomIconButton>
-            <CustomIconButton
-              ariaLabel="invite members"
-              onClick={() => {
-                setControlsAnchor(null);
-                setInviteDialogOpen(true);
-              }}
-            >
-              <PersonAddAltIcon />
-            </CustomIconButton>
-            <CustomIconButton
-              ariaLabel="leave collection"
-              onClick={() => {
-                setControlsAnchor(null);
-                setKeepMedia(true);
-                setLeaveDialogOpen(true);
-              }}
-              sx={dangerButtonSx}
-            >
-              <LogoutIcon />
-            </CustomIconButton>
-            {isOwner && (
-              <CustomIconButton
-                ariaLabel="delete collection"
-                onClick={() => {
-                  setControlsAnchor(null);
-                  setDeleteDialogOpen(true);
-                }}
-                sx={dangerButtonSx}
-              >
-                <DeleteOutlinedIcon />
-              </CustomIconButton>
-            )}
-          </Box>
-        </Popover>
+          onDelete={() => setDeleteDialogOpen(true)}
+        />
         <input
           ref={fileInputRef}
           type="file"

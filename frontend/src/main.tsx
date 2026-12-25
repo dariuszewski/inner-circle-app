@@ -15,7 +15,6 @@ import GuestLayout from "./layouts/GuestLayout.tsx";
 import RootLayout from "./layouts/RootLayout.tsx";
 import homeLoader from "./loaders/homeLoader.ts";
 import CollectionListPage from "./pages/CollectionListPage.tsx";
-import CollectionPage from "./pages/CollectionPage.tsx";
 import HomePage from "./pages/HomePage.tsx";
 import InvitePage from "./pages/InvitePage.tsx";
 import NotFoundPage from "./pages/NotFoundPage.tsx";
@@ -24,6 +23,9 @@ import { AuthProvider } from "./providers/AuthContextProvider.tsx";
 
 // rarely visited pages loaded when needed
 const LegalPage = lazy(() => import("./pages/LegalPage.tsx"));
+
+// collection routes loaded when needed
+const CollectionPage = lazy(() => import("./pages/CollectionPage.tsx"));
 
 // auth routes loaded when needed
 const CheckEmailPage = lazy(() => import("./pages/auth/CheckEmailPage.tsx"));
