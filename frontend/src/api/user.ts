@@ -3,6 +3,7 @@ import type {
   UserResponsePrivate,
   UserResponsePublic,
 } from "../types/userResponse";
+import api from "./client";
 
 // Backend maximum for per_page.
 const USERS_PER_PAGE = 50;
@@ -16,25 +17,6 @@ export type UserUpdateRequestBody = {
   profile_image?: File;
 };
 
-async function parseError(
-  response: Response,
-  fallback: string,
-): Promise<Error> {
-  try {
-    const body = await response.json();
-    if (typeof body?.detail === "string") {
-      return new Error(body.detail);
-    }
-    // FastAPI validation errors (422) return detail as a list
-    if (typeof body?.detail?.[0]?.msg === "string") {
-      return new Error(body.detail[0].msg);
-    }
-  } catch {
-    // response body was not JSON, fall through to the generic message
-  }
-  return new Error(fallback);
-}
-
 export async function getAllUsers(
   accessToken: string,
   signal?: AbortSignal,
@@ -44,22 +26,14 @@ export async function getAllUsers(
   let totalPages = 1;
 
   while (page <= totalPages) {
-    const response = await fetch(
-      `/api/users?page=${page}&per_page=${USERS_PER_PAGE}`,
+    const body = await api.get<PaginatedResponse<UserResponsePublic>>(
+      "/api/users",
       {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
+        token: accessToken,
+        params: { page, per_page: USERS_PER_PAGE },
         signal,
       },
     );
-
-    if (!response.ok) {
-      throw await parseError(response, "Failed to fetch users");
-    }
-
-    const body =
-      (await response.json()) as PaginatedResponse<UserResponsePublic>;
     users.push(...body.items);
     totalPages = body.total_pages;
     page += 1;
@@ -71,18 +45,9 @@ export async function getAllUsers(
 export async function requestAccountDeletion(
   accessToken: string,
 ): Promise<VerificationRequestResponse> {
-  const response = await fetch("/api/users/account-deletion", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
+  return api.post<VerificationRequestResponse>("/api/users/account-deletion", {
+    token: accessToken,
   });
-
-  if (!response.ok) {
-    throw await parseError(response, "Failed to request account deletion");
-  }
-
-  return response.json();
 }
 
 export async function updateUserRequest(
@@ -102,17 +67,8 @@ export async function updateUserRequest(
     formData.append("profile_image", bodyData.profile_image);
   }
 
-  const response = await fetch("/api/users/update", {
-    method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
+  return api.patch<UserResponsePrivate>("/api/users/update", {
+    token: accessToken,
     body: formData,
   });
-
-  if (!response.ok) {
-    throw await parseError(response, "Failed to fetch user data");
-  }
-
-  return response.json();
 }

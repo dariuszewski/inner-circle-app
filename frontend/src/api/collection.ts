@@ -5,9 +5,9 @@ import type {
   PaginatedResponse,
 } from "../types/collectionResponse";
 import type { MediaFilters } from "../types/mediaFilters";
+import api, { type RequestOptions } from "./client";
 
-// Backend maximum for per_page.
-const MEDIA_PER_PAGE = 50;
+type QueryParams = NonNullable<RequestOptions["params"]>;
 
 type CreateCollectionRequest = {
   name: string;
@@ -30,21 +30,6 @@ type GetCollectionsRequest = {
   signal?: AbortSignal | null;
 };
 
-async function parseError(
-  response: Response,
-  fallback: string,
-): Promise<Error> {
-  try {
-    const body = await response.json();
-    if (typeof body?.detail === "string") {
-      return new Error(body.detail);
-    }
-  } catch {
-    // response body was not JSON, fall through to the generic message
-  }
-  return new Error(fallback);
-}
-
 async function createCollection({
   name,
   description,
@@ -57,23 +42,10 @@ async function createCollection({
     throw new Error("Description must be at most 300 characters long.");
   }
 
-  const response = await fetch("/api/collections", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      name,
-      description,
-    }),
+  return api.post("/api/collections", {
+    token: accessToken ?? undefined,
+    body: { name, description },
   });
-
-  if (!response.ok) {
-    throw await parseError(response, `HTTP error! Status: ${response.status}`);
-  }
-
-  return await response.json();
 }
 
 async function getCollection({
@@ -82,41 +54,28 @@ async function getCollection({
   filters,
   signal,
 }: GetCollectionRequest): Promise<CollectionDetailedRetrieve> {
-  const params = new URLSearchParams({ per_page: String(MEDIA_PER_PAGE) });
+  const params: QueryParams = {};
   if (filters) {
-    params.set(
-      "sort_by",
-      `${filters.order === "desc" ? "-" : ""}${filters.sort}`,
-    );
+    params.sort_by = `${filters.order === "desc" ? "-" : ""}${filters.sort}`;
     // Local day boundaries, sent as UTC instants.
     if (filters.from) {
-      params.set(
-        "uploaded_at_from",
-        new Date(`${filters.from}T00:00:00`).toISOString(),
-      );
+      params.uploaded_at_from = new Date(
+        `${filters.from}T00:00:00`,
+      ).toISOString();
     }
     if (filters.to) {
-      params.set(
-        "uploaded_at_to",
-        new Date(`${filters.to}T23:59:59.999`).toISOString(),
-      );
+      params.uploaded_at_to = new Date(
+        `${filters.to}T23:59:59.999`,
+      ).toISOString();
     }
-    filters.authorIds.forEach((id) => params.append("authors", String(id)));
-    if (filters.mediaType) params.set("media_type", filters.mediaType);
+    params.authors = filters.authorIds;
+    params.media_type = filters.mediaType || undefined;
   }
 
-  const response = await fetch(`/api/collections/${collectionId}?${params}`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP error! Status: ${response.status}`);
-  }
-
-  return (await response.json()) as CollectionDetailedRetrieve;
+  return api.get<CollectionDetailedRetrieve>(
+    `/api/collections/${collectionId}`,
+    { token: accessToken, params, signal: signal ?? undefined },
+  );
 }
 
 async function getCollections({
@@ -126,46 +85,29 @@ async function getCollections({
   filters,
   signal,
 }: GetCollectionsRequest): Promise<PaginatedResponse<CollectionRetrieve>> {
-  const params = new URLSearchParams({
-    page: String(page),
-    per_page: String(pageSize),
-  });
+  const params: QueryParams = { page, per_page: pageSize };
   if (filters) {
-    params.set(
-      "sort_by",
-      `${filters.order === "desc" ? "-" : ""}${filters.sort}`,
-    );
+    params.sort_by = `${filters.order === "desc" ? "-" : ""}${filters.sort}`;
     // Local day boundaries, sent as UTC instants.
     if (filters.from) {
-      params.set(
-        "created_at_from",
-        new Date(`${filters.from}T00:00:00`).toISOString(),
-      );
+      params.created_at_from = new Date(
+        `${filters.from}T00:00:00`,
+      ).toISOString();
     }
     if (filters.to) {
-      params.set(
-        "created_at_to",
-        new Date(`${filters.to}T23:59:59.999`).toISOString(),
-      );
+      params.created_at_to = new Date(
+        `${filters.to}T23:59:59.999`,
+      ).toISOString();
     }
-    if (filters.search.trim()) params.set("text_query", filters.search.trim());
-    filters.memberIds.forEach((id) =>
-      params.append("collection_members", String(id)),
-    );
+    params.text_query = filters.search.trim() || undefined;
+    params.collection_members = filters.memberIds;
   }
 
-  const response = await fetch(`/api/collections?${params}`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    signal,
+  return api.get<PaginatedResponse<CollectionRetrieve>>("/api/collections", {
+    token: accessToken,
+    params,
+    signal: signal ?? undefined,
   });
-
-  if (!response.ok) {
-    throw new Error(`HTTP error! Status: ${response.status}`);
-  }
-
-  return (await response.json()) as PaginatedResponse<CollectionRetrieve>;
 }
 
 async function updateCollection({
@@ -188,20 +130,10 @@ async function updateCollection({
     throw new Error("Description must be at most 300 characters long.");
   }
 
-  const response = await fetch(`/api/collections/${collectionId}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({ name, description, cover_image_id: coverImageId }),
+  return api.put<CollectionRetrieve>(`/api/collections/${collectionId}`, {
+    token: accessToken,
+    body: { name, description, cover_image_id: coverImageId },
   });
-
-  if (!response.ok) {
-    throw await parseError(response, `HTTP error! Status: ${response.status}`);
-  }
-
-  return (await response.json()) as CollectionRetrieve;
 }
 
 async function leaveCollection({
@@ -213,20 +145,10 @@ async function leaveCollection({
   accessToken: string;
   keepMedia: boolean;
 }): Promise<void> {
-  const params = new URLSearchParams({ keep_media: String(keepMedia) });
-  const response = await fetch(
-    `/api/collections/leave-collection/${collectionId}?${params}`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    },
-  );
-
-  if (!response.ok) {
-    throw await parseError(response, "Failed to leave collection.");
-  }
+  await api.delete(`/api/collections/leave-collection/${collectionId}`, {
+    token: accessToken,
+    params: { keep_media: keepMedia },
+  });
 }
 
 async function deleteCollection({
@@ -236,19 +158,9 @@ async function deleteCollection({
   collectionId: number | string;
   accessToken: string;
 }): Promise<void> {
-  const response = await fetch(
-    `/api/collections/delete-collection/${collectionId}`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    },
-  );
-
-  if (!response.ok) {
-    throw await parseError(response, "Failed to delete collection.");
-  }
+  await api.delete(`/api/collections/delete-collection/${collectionId}`, {
+    token: accessToken,
+  });
 }
 
 export {

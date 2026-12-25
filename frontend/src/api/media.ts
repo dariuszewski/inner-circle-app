@@ -2,31 +2,7 @@ import type {
   MediaRetrieveDetailed,
   ReactionType,
 } from "../types/collectionResponse";
-
-type MediaRequestOptions = Omit<RequestInit, "headers"> & {
-  headers?: Record<string, string>;
-};
-
-async function mediaRequest(
-  url: string,
-  accessToken: string,
-  options: MediaRequestOptions = {},
-) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...options.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`);
-  }
-
-  return response;
-}
+import api from "./client";
 
 export async function getMediaDetails({
   mediaId,
@@ -37,10 +13,10 @@ export async function getMediaDetails({
   accessToken: string;
   signal?: AbortSignal;
 }) {
-  const response = await mediaRequest(`/api/media/${mediaId}`, accessToken, {
+  return api.get<MediaRetrieveDetailed>(`/api/media/${mediaId}`, {
+    token: accessToken,
     signal,
   });
-  return (await response.json()) as MediaRetrieveDetailed;
 }
 
 export async function createMediaComment({
@@ -52,10 +28,9 @@ export async function createMediaComment({
   content: string;
   accessToken: string;
 }) {
-  await mediaRequest(`/api/media/comment/${mediaId}`, accessToken, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content }),
+  await api.post(`/api/media/comment/${mediaId}`, {
+    token: accessToken,
+    body: { content },
   });
 }
 
@@ -66,9 +41,7 @@ export async function deleteMediaComment({
   commentId: number;
   accessToken: string;
 }) {
-  await mediaRequest(`/api/media/comment/${commentId}`, accessToken, {
-    method: "DELETE",
-  });
+  await api.delete(`/api/media/comment/${commentId}`, { token: accessToken });
 }
 
 export async function createMediaReaction({
@@ -80,10 +53,9 @@ export async function createMediaReaction({
   type: ReactionType;
   accessToken: string;
 }) {
-  await mediaRequest(`/api/media/react/${mediaId}`, accessToken, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type }),
+  await api.post(`/api/media/react/${mediaId}`, {
+    token: accessToken,
+    body: { type },
   });
 }
 
@@ -94,9 +66,7 @@ export async function deleteMediaReaction({
   mediaId: number;
   accessToken: string;
 }) {
-  await mediaRequest(`/api/media/react/${mediaId}`, accessToken, {
-    method: "DELETE",
-  });
+  await api.delete(`/api/media/react/${mediaId}`, { token: accessToken });
 }
 
 export async function uploadMedia({
@@ -114,20 +84,11 @@ export async function uploadMedia({
     formData.append("files", file);
   }
 
-  const response = await fetch(`/api/media?collection_id=${collectionId}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
+  return api.post<unknown[]>("/api/media", {
+    token: accessToken,
+    params: { collection_id: collectionId },
     body: formData,
   });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-
-    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`);
-  }
-  return response.json();
 }
 
 export async function deleteMedia({
@@ -137,15 +98,5 @@ export async function deleteMedia({
   mediaId: number;
   accessToken: string;
 }) {
-  const response = await fetch(`/api/media/${mediaId}`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(error?.detail ?? `HTTP error! Status: ${response.status}`);
-  }
+  await api.delete(`/api/media/${mediaId}`, { token: accessToken });
 }
