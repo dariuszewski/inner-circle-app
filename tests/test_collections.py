@@ -724,14 +724,15 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
         "/api/collections", json={"name": "Last member"}, headers=headers
     )
     collection_id = collection.json()["id"]
+    cover_media = Media(
+        collection_id=collection_id,
+        uploaded_by_id=user["id"],
+        file_path="mine.jpg",
+        media_type=MediaType.IMAGE,
+    )
     db_session.add_all(
         [
-            Media(
-                collection_id=collection_id,
-                uploaded_by_id=user["id"],
-                file_path="mine.jpg",
-                media_type=MediaType.IMAGE,
-            ),
+            cover_media,
             Media(
                 collection_id=collection_id,
                 uploaded_by_id=former_member["id"],
@@ -740,6 +741,10 @@ async def test_last_member_leaves_and_deletes_all_collection_blobs(
             ),
         ]
     )
+    await db_session.flush()
+    collection_record = await db_session.get(Collection, collection_id)
+    assert collection_record is not None
+    collection_record.cover_image_id = cover_media.id
     await db_session.commit()
     mock_s3_client.delete_objects.return_value = {}
 

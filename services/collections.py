@@ -181,6 +181,10 @@ async def leave_collection_and_list_blob_names(
 
     blob_names: list[str] = []
     if is_orphan or not keep_media:
+        if is_orphan and collection.cover_image_id is not None:
+            collection.cover_image_id = None
+            await db.flush()
+
         media_stmt = select(Media).where(Media.collection_id == collection_id)
         if not is_orphan:
             media_stmt = media_stmt.where(Media.uploaded_by_id == current_user_id)
