@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { fetchBlob } from "../api/media";
-import { useAuth } from "../providers/useAuth";
+import { fetchBlob } from "@/api/media";
+import { useAuth } from "@/providers/useAuth";
 
 const mediaCache = new Map<string, string>();
 

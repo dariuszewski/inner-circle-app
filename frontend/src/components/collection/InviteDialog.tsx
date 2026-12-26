@@ -11,8 +11,8 @@ import Typography from "@mui/material/Typography";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 
-import { createInvitation } from "../../api/invitations";
-import { useAuth } from "../../providers/useAuth";
+import { createInvitation } from "@/api/invitations";
+import { useAuth } from "@/providers/useAuth";
 
 type InviteDialogProps = {
   open: boolean;

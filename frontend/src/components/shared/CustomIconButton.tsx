@@ -1,7 +1,7 @@
 import { Box, IconButton, type IconButtonProps } from "@mui/material";
 import type { ReactNode } from "react";
 
-import innerCircleLogo from "../../assets/logo.svg";
+import innerCircleLogo from "@/assets/logo.svg";
 
 type CustomIconButtonProps = {
   isLoading?: boolean;

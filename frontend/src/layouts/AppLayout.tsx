@@ -11,9 +11,9 @@ import {
 } from "@mui/material";
 import { Navigate, Outlet, useNavigate } from "react-router";
 
-import innerCircleLogo from "../assets/logo.svg";
-import LoadingScreen from "../components/shared/LoadingScreen";
-import { useAuth } from "../providers/useAuth";
+import innerCircleLogo from "@/assets/logo.svg";
+import LoadingScreen from "@/components/shared/LoadingScreen";
+import { useAuth } from "@/providers/useAuth";
 
 export default function AppLayout() {
   const navigate = useNavigate();

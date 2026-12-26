@@ -1,8 +1,9 @@
-import type { PaginatedResponse } from "../types/collectionResponse";
+import type { PaginatedResponse } from "@/types/collectionResponse";
 import type {
   UserResponsePrivate,
   UserResponsePublic,
-} from "../types/userResponse";
+} from "@/types/userResponse";
+
 import api from "./client";
 
 // Backend maximum for per_page.

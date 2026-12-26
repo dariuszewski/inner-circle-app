@@ -1,4 +1,5 @@
-import type { UserResponsePrivate } from "../types/userResponse";
+import type { UserResponsePrivate } from "@/types/userResponse";
+
 import api from "./client";
 
 type LoginInput = {

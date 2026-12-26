@@ -6,11 +6,11 @@ import { MuiFileInput } from "mui-file-input";
 import type { SubmitEventHandler } from "react";
 import { useState } from "react";
 
-import { updateUserRequest } from "../../api/user";
-import AnimatedLogo from "../../components/shared/AnimatedLogo";
-import CustomSubmitButton from "../../components/shared/CustomSubmitButton";
-import SlidingSnackbar from "../../components/shared/SlidingSnackbar";
-import { useAuth } from "../../providers/useAuth";
+import { updateUserRequest } from "@/api/user";
+import AnimatedLogo from "@/components/shared/AnimatedLogo";
+import CustomSubmitButton from "@/components/shared/CustomSubmitButton";
+import SlidingSnackbar from "@/components/shared/SlidingSnackbar";
+import { useAuth } from "@/providers/useAuth";
 
 export default function UpdateProfilePage() {
   const auth = useAuth();

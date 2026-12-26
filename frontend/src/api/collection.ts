@@ -1,10 +1,11 @@
-import type { CollectionFilters } from "../types/collectionFilters";
+import type { CollectionFilters } from "@/types/collectionFilters";
 import type {
   CollectionDetailedRetrieve,
   CollectionRetrieve,
   PaginatedResponse,
-} from "../types/collectionResponse";
-import type { MediaFilters } from "../types/mediaFilters";
+} from "@/types/collectionResponse";
+import type { MediaFilters } from "@/types/mediaFilters";
+
 import api, { type RequestOptions } from "./client";
 
 type QueryParams = NonNullable<RequestOptions["params"]>;

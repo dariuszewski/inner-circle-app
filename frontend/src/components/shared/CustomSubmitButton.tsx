@@ -1,7 +1,7 @@
 import { Box, Button, type ButtonProps } from "@mui/material";
 import type { ReactNode } from "react";
 
-import innerCircleLogo from "../../assets/logo.svg";
+import innerCircleLogo from "@/assets/logo.svg";
 
 type CustomSubmitButtonProps = {
   isLoading: boolean;

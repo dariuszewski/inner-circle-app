@@ -7,8 +7,8 @@ import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
 import { type SubmitEventHandler, useState } from "react";
 
-import { updateCollection } from "../../api/collection";
-import { useAuth } from "../../providers/useAuth";
+import { updateCollection } from "@/api/collection";
+import { useAuth } from "@/providers/useAuth";
 
 type EditCollectionDialogProps = {
   open: boolean;

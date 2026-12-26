@@ -2,8 +2,8 @@ import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
-import { useProtectedMedia } from "../../hooks/useProtectedMedia";
-import type { MediaRetrieve } from "../../types/collectionResponse";
+import { useProtectedMedia } from "@/hooks/useProtectedMedia";
+import type { MediaRetrieve } from "@/types/collectionResponse";
 
 type UploaderDetailsProps = {
   media: MediaRetrieve;

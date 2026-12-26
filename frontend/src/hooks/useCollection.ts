@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getCollection } from "../api/collection";
-import { useAuth } from "../providers/useAuth";
-import type { CollectionDetailedRetrieve } from "../types/collectionResponse";
-import type { MediaFilters } from "../types/mediaFilters";
+import { getCollection } from "@/api/collection";
+import { useAuth } from "@/providers/useAuth";
+import type { CollectionDetailedRetrieve } from "@/types/collectionResponse";
+import type { MediaFilters } from "@/types/mediaFilters";
 
 type CollectionState = {
   data: CollectionDetailedRetrieve | null;

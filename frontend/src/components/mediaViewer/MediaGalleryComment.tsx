@@ -16,11 +16,12 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { type SubmitEventHandler, useState } from "react";
 
-import { useProtectedMedia } from "../../hooks/useProtectedMedia";
+import { useProtectedMedia } from "@/hooks/useProtectedMedia";
 import type {
   MediaRetrieve,
   MediaRetrieveDetailed,
-} from "../../types/collectionResponse";
+} from "@/types/collectionResponse";
+
 import MediaCommentItem from "./MediaComment";
 
 type MediaGalleryCommentProps = {

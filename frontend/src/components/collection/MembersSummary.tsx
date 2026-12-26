@@ -5,7 +5,8 @@ import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import type { CollectionMember } from "../../types/userResponse";
+import type { CollectionMember } from "@/types/userResponse";
+
 import MemberAvatar from "./MemberAvatar";
 import MembersDialog from "./MembersDialog";
 

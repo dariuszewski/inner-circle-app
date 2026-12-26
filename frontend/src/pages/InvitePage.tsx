@@ -11,8 +11,8 @@ import {
   useParams,
 } from "react-router";
 
-import { acceptInvitation } from "../api/invitations";
-import { useAuth } from "../providers/useAuth";
+import { acceptInvitation } from "@/api/invitations";
+import { useAuth } from "@/providers/useAuth";
 
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();

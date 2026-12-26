@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getCollections } from "../api/collection";
-import { useAuth } from "../providers/useAuth";
-import type { CollectionFilters } from "../types/collectionFilters";
+import { getCollections } from "@/api/collection";
+import { useAuth } from "@/providers/useAuth";
+import type { CollectionFilters } from "@/types/collectionFilters";
 import type {
   CollectionRetrieve,
   PaginatedResponse,
-} from "../types/collectionResponse";
+} from "@/types/collectionResponse";
 
 type CollectionsState = {
   data: PaginatedResponse<CollectionRetrieve> | null;

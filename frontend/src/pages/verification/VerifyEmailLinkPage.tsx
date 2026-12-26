@@ -1,5 +1,6 @@
-import { getCurrentUser } from "../../api/auth";
-import { useAuth } from "../../providers/useAuth";
+import { getCurrentUser } from "@/api/auth";
+import { useAuth } from "@/providers/useAuth";
+
 import VerifiedPage from "./VerifiedPage";
 
 export default function VerifyEmailLinkPage() {

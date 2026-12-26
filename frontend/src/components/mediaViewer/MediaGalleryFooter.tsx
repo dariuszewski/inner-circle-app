@@ -13,7 +13,8 @@ import type {
   MediaRetrieve,
   MediaRetrieveDetailed,
   ReactionType,
-} from "../../types/collectionResponse";
+} from "@/types/collectionResponse";
+
 import UploaderDetails from "./UploaderDetails";
 
 type MediaGalleryFooterProps = {

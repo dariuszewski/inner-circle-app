@@ -7,13 +7,11 @@ import {
   createMediaReaction,
   deleteMediaComment,
   deleteMediaReaction,
-} from "../../api/media";
-import { useMediaDetails } from "../../hooks/useMediaDetails";
-import { useAuth } from "../../providers/useAuth";
-import type {
-  MediaRetrieve,
-  ReactionType,
-} from "../../types/collectionResponse";
+} from "@/api/media";
+import { useMediaDetails } from "@/hooks/useMediaDetails";
+import { useAuth } from "@/providers/useAuth";
+import type { MediaRetrieve, ReactionType } from "@/types/collectionResponse";
+
 import MediaGalleryComment from "./MediaGalleryComment";
 import MediaGalleryFooter from "./MediaGalleryFooter";
 import MediaGalleryHeader from "./MediaGalleryHeader";

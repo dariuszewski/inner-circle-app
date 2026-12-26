@@ -2,7 +2,7 @@ import { Box, Divider, Link, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 
-import AnimatedLogo from "../components/shared/AnimatedLogo";
+import AnimatedLogo from "@/components/shared/AnimatedLogo";
 
 // Replace with the operator's real contact address and legal identity before launch.
 const CONTACT_EMAIL = "admin@ic.com";

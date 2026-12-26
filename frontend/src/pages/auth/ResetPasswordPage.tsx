@@ -4,10 +4,10 @@ import type { SubmitEventHandler } from "react";
 import { useEffect, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 
-import { confirmPasswordReset } from "../../api/auth";
-import AnimatedLogo from "../../components/shared/AnimatedLogo";
-import CustomSubmitButton from "../../components/shared/CustomSubmitButton";
-import SlidingSnackbar from "../../components/shared/SlidingSnackbar";
+import { confirmPasswordReset } from "@/api/auth";
+import AnimatedLogo from "@/components/shared/AnimatedLogo";
+import CustomSubmitButton from "@/components/shared/CustomSubmitButton";
+import SlidingSnackbar from "@/components/shared/SlidingSnackbar";
 
 export default function ResetPasswordPage() {
   const location = useLocation();

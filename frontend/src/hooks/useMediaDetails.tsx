@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { getMediaDetails } from "../api/media";
-import { useAuth } from "../providers/useAuth";
-import type { MediaRetrieveDetailed } from "../types/collectionResponse";
+import { getMediaDetails } from "@/api/media";
+import { useAuth } from "@/providers/useAuth";
+import type { MediaRetrieveDetailed } from "@/types/collectionResponse";
 
 type MediaDetailsState = {
   data: MediaRetrieveDetailed | null;

@@ -1,7 +1,8 @@
 import type {
   MediaRetrieveDetailed,
   ReactionType,
-} from "../types/collectionResponse";
+} from "@/types/collectionResponse";
+
 import api from "./client";
 
 export async function getMediaDetails({

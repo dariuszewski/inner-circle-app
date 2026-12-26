@@ -46,4 +46,11 @@ repos:
         language: system
         files: ^frontend/.*\.(ts|tsx|js|jsx|json|css|scss|html|md)$
         exclude: ^frontend/(dist|dev-dist)/
+
+      - id: frontend-tests
+        name: Frontend tests
+        entry: npm --prefix frontend test
+        language: system
+        pass_filenames: false
+        files: ^frontend/((src|tests)/.*\.(ts|tsx)|package(-lock)?\.json)$
         

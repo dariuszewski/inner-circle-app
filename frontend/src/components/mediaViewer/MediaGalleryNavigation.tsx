@@ -4,7 +4,8 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import { type TouchEvent, useRef } from "react";
 
-import type { MediaRetrieve } from "../../types/collectionResponse";
+import type { MediaRetrieve } from "@/types/collectionResponse";
+
 import GalleryMedia from "./GalleryMedia";
 
 type MediaGalleryNavigationProps = {

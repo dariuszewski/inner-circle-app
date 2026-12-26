@@ -1,7 +1,7 @@
 import Avatar from "@mui/material/Avatar";
 
-import { useProtectedMedia } from "../../hooks/useProtectedMedia";
-import type { UserResponsePublic } from "../../types/userResponse";
+import { useProtectedMedia } from "@/hooks/useProtectedMedia";
+import type { UserResponsePublic } from "@/types/userResponse";
 
 type MemberAvatarProps = {
   member: UserResponsePublic;

@@ -4,7 +4,7 @@ import VideoFileIcon from "@mui/icons-material/VideoFile";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 
-import { useProtectedMediaState } from "../../hooks/useProtectedMedia";
+import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
 
 type CollectionItemProps = {
   src: string | null;

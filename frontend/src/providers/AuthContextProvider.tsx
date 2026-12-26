@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
 
-import { getCurrentUser, logout, refreshAccessToken } from "../api/auth";
-import type { UserResponsePrivate } from "../types/userResponse";
+import { getCurrentUser, logout, refreshAccessToken } from "@/api/auth";
+import type { UserResponsePrivate } from "@/types/userResponse";
+
 import { AuthContext } from "./auth-context";
 
 export function AuthProvider({ children }: { children: ReactNode }) {

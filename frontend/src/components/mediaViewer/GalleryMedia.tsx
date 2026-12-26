@@ -1,6 +1,7 @@
 import Typography from "@mui/material/Typography";
 
-import type { MediaRetrieve } from "../../types/collectionResponse";
+import type { MediaRetrieve } from "@/types/collectionResponse";
+
 import DocumentViewer from "./DocumentViewer";
 import ImageViewer from "./ImageViewer";
 import VideoViewer from "./VideoViewer";

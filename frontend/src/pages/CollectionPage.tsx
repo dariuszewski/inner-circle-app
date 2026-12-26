@@ -21,19 +21,19 @@ import {
   deleteCollection,
   leaveCollection,
   updateCollection,
-} from "../api/collection";
-import { deleteMedia, uploadMedia } from "../api/media";
-import CollectionItem from "../components/collection/CollectionItem";
-import CollectionMenu from "../components/collection/CollectionMenu";
-import EditCollectionDialog from "../components/collection/EditCollectionDialog";
-import InviteDialog from "../components/collection/InviteDialog";
-import MediaFilterBar from "../components/collection/MediaFilterBar";
-import MembersSummary from "../components/collection/MembersSummary";
-import MediaGalleryViewer from "../components/mediaViewer/MediaGalleryViewer";
-import SlidingSnackbar from "../components/shared/SlidingSnackbar";
-import { useCollection } from "../hooks/useCollection";
-import { useAuth } from "../providers/useAuth";
-import { defaultMediaFilters, type MediaFilters } from "../types/mediaFilters";
+} from "@/api/collection";
+import { deleteMedia, uploadMedia } from "@/api/media";
+import CollectionItem from "@/components/collection/CollectionItem";
+import CollectionMenu from "@/components/collection/CollectionMenu";
+import EditCollectionDialog from "@/components/collection/EditCollectionDialog";
+import InviteDialog from "@/components/collection/InviteDialog";
+import MediaFilterBar from "@/components/collection/MediaFilterBar";
+import MembersSummary from "@/components/collection/MembersSummary";
+import MediaGalleryViewer from "@/components/mediaViewer/MediaGalleryViewer";
+import SlidingSnackbar from "@/components/shared/SlidingSnackbar";
+import { useCollection } from "@/hooks/useCollection";
+import { useAuth } from "@/providers/useAuth";
+import { defaultMediaFilters, type MediaFilters } from "@/types/mediaFilters";
 
 function CollectionPage() {
   const { collectionId } = useParams<{ collectionId: string }>();

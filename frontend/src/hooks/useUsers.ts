@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { getAllUsers } from "../api/user";
-import { useAuth } from "../providers/useAuth";
-import type { UserResponsePublic } from "../types/userResponse";
+import { getAllUsers } from "@/api/user";
+import { useAuth } from "@/providers/useAuth";
+import type { UserResponsePublic } from "@/types/userResponse";
 
 type UsersState = {
   users: UserResponsePublic[];

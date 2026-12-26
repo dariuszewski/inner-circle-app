@@ -3,8 +3,8 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { useProtectedMediaState } from "../../hooks/useProtectedMedia";
-import type { MediaRetrieve } from "../../types/collectionResponse";
+import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
+import type { MediaRetrieve } from "@/types/collectionResponse";
 
 type VideoViewerProps = {
   media: MediaRetrieve;

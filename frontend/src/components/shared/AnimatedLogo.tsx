@@ -1,6 +1,6 @@
 import { Box } from "@mui/material";
 
-import innerCircleLogo from "../../assets/logo.svg";
+import innerCircleLogo from "@/assets/logo.svg";
 
 function AnimatedLogo() {
   return (

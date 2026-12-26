@@ -2,11 +2,9 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
 
-import {
-  defaultMediaFilters,
-  type MediaFilters,
-} from "../../types/mediaFilters";
-import type { UserResponsePublic } from "../../types/userResponse";
+import { defaultMediaFilters, type MediaFilters } from "@/types/mediaFilters";
+import type { UserResponsePublic } from "@/types/userResponse";
+
 import MediaFilterFields from "./MediaFilterFields";
 
 type MediaFilterBarProps = {

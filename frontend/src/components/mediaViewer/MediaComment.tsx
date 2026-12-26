@@ -4,8 +4,8 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 
-import { useProtectedMedia } from "../../hooks/useProtectedMedia";
-import type { CommentRetrieve } from "../../types/collectionResponse";
+import { useProtectedMedia } from "@/hooks/useProtectedMedia";
+import type { CommentRetrieve } from "@/types/collectionResponse";
 
 type MediaCommentItemProps = {
   comment: CommentRetrieve;

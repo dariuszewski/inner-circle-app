@@ -15,18 +15,18 @@ import {
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { createCollection } from "../api/collection";
-import CollectionListFilterBar from "../components/collections/CollectionListFilterBar";
-import CollectionListItemCard from "../components/collections/CollectionListItemCard";
-import CustomIconButton from "../components/shared/CustomIconButton";
-import SlidingSnackbar from "../components/shared/SlidingSnackbar";
-import { useCollections } from "../hooks/useCollections";
-import { useUsers } from "../hooks/useUsers";
-import { useAuth } from "../providers/useAuth";
+import { createCollection } from "@/api/collection";
+import CollectionListFilterBar from "@/components/collections/CollectionListFilterBar";
+import CollectionListItemCard from "@/components/collections/CollectionListItemCard";
+import CustomIconButton from "@/components/shared/CustomIconButton";
+import SlidingSnackbar from "@/components/shared/SlidingSnackbar";
+import { useCollections } from "@/hooks/useCollections";
+import { useUsers } from "@/hooks/useUsers";
+import { useAuth } from "@/providers/useAuth";
 import {
   type CollectionFilters,
   defaultCollectionFilters,
-} from "../types/collectionFilters";
+} from "@/types/collectionFilters";
 
 export default function CollectionListPage() {
   const auth = useAuth();

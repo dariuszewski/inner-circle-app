@@ -12,11 +12,14 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 
 import {
+  autocompleteSlotProps,
+  menuProps,
+} from "@/components/shared/filterMenuStyles";
+import {
   type CollectionFilters,
   defaultCollectionFilters,
-} from "../../types/collectionFilters";
-import type { UserResponsePublic } from "../../types/userResponse";
-import { autocompleteSlotProps, menuProps } from "../shared/filterMenuStyles";
+} from "@/types/collectionFilters";
+import type { UserResponsePublic } from "@/types/userResponse";
 
 const fieldSx = { flex: "1 1 0", minWidth: 0 };
 // Side by side from `sm` up, one per row below.

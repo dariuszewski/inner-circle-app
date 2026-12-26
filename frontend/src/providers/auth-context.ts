@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { UserResponsePrivate } from "../types/userResponse";
+import type { UserResponsePrivate } from "@/types/userResponse";
 
 export type AuthContextType = {
   user: UserResponsePrivate | null;
