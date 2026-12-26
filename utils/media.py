@@ -1,7 +1,12 @@
+from contextlib import closing
 from io import BytesIO
+from pathlib import Path
+from threading import Lock
 
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 
 from models import MediaType
@@ -34,6 +39,15 @@ async def get_media_type(raw_media_type: str | None) -> str:
 
 async def make_thumbnail(file: UploadFile) -> UploadFile:
     media_type = await get_media_type(file.content_type)
+    if media_type == MediaType.IMAGE:
+        return await make_image_thumbnail(file)
+    elif media_type == MediaType.PDF:
+        return await make_pdf_thumbnail(file)
+    raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+
+
+async def make_image_thumbnail(file: UploadFile) -> UploadFile:
+    media_type = await get_media_type(file.content_type)
     if media_type != MediaType.IMAGE:
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
     await file.seek(0)
@@ -55,5 +69,57 @@ async def make_thumbnail(file: UploadFile) -> UploadFile:
     return UploadFile(
         filename=file.filename,
         file=buffer,
+        headers=Headers({"content-type": "image/webp"}),
+    )
+
+
+pdfium_lock = Lock()
+
+
+async def make_pdf_thumbnail(file: UploadFile) -> UploadFile:
+    media_type = await get_media_type(file.content_type)
+
+    if media_type != MediaType.PDF:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+
+    def generate() -> BytesIO:
+        buffer = BytesIO()
+
+        with pdfium_lock, pdfium.PdfDocument(file.file) as pdf:
+            if len(pdf) == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="PDF contains no pages",
+                )
+
+            with closing(pdf[0]) as page:
+                width, height = page.get_size()
+                scale = min(400 / width, 600 / height)
+
+                with (
+                    closing(page.render(scale=scale)) as bitmap,
+                    bitmap.to_pil() as image,
+                ):
+                    image.save(buffer, format="WEBP", quality=85)
+
+        buffer.seek(0)
+        return buffer
+
+    await file.seek(0)
+
+    try:
+        buffer = await run_in_threadpool(generate)
+    except pdfium.PdfiumError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unable to render PDF",
+        ) from exc
+    finally:
+        await file.seek(0)
+
+    return UploadFile(
+        file=buffer,
+        filename=f"{Path(file.filename or 'document').stem}.webp",
+        size=buffer.getbuffer().nbytes,
         headers=Headers({"content-type": "image/webp"}),
     )

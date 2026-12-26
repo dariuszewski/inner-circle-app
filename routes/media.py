@@ -61,7 +61,7 @@ async def get_stored_media(
 
     try:
         response = await s3.get_object(
-            Bucket=settings.storage_bucket_collections,
+            Bucket=bucket,
             Key=f"{collection_id}/{filename}",
         )
     except s3.exceptions.NoSuchKey as e:

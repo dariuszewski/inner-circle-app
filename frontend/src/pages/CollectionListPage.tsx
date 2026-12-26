@@ -214,7 +214,11 @@ export default function CollectionListPage() {
               id={collection.id}
               title={collection.name}
               body={collection.description}
-              imageSrc={collection.cover_image?.media_url}
+              imageSrc={
+                collection.cover_image?.media_type === "pdf"
+                  ? collection.cover_image.thumbnail_url
+                  : collection.cover_image?.media_url
+              }
               itemsCount={collection.number_items}
               membersCount={collection.number_members}
             />

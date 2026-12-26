@@ -3,6 +3,7 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import VideoFileIcon from "@mui/icons-material/VideoFile";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
+import { useState } from "react";
 
 import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
 
@@ -24,14 +25,17 @@ export default function CollectionItem({
   const isVideo = mediaType === "video";
   const isPdf = mediaType === "pdf";
   const isImage = !isVideo && !isPdf;
+  const supportsThumbnail = isImage || isPdf;
+  const [previewError, setPreviewError] = useState(false);
   const { url: imageUrl, hasError } = useProtectedMediaState(
-    isImage ? src : undefined,
+    supportsThumbnail ? src : undefined,
   );
   const shouldUseFallback = isImage && (!src || hasError);
   const { url: fallbackUrl, hasError: fallbackHasError } =
     useProtectedMediaState(shouldUseFallback ? fallbackSrc : undefined);
   const resolvedImageUrl = imageUrl ?? fallbackUrl;
   const failed = shouldUseFallback && (!fallbackSrc || fallbackHasError);
+  const shouldShowPdfIcon = isPdf && (!src || hasError || previewError);
 
   if (isImage && failed) {
     return (
@@ -52,7 +56,7 @@ export default function CollectionItem({
     );
   }
 
-  if (isImage && !resolvedImageUrl) {
+  if (supportsThumbnail && !resolvedImageUrl && !shouldShowPdfIcon) {
     return (
       <Skeleton
         variant="rounded"
@@ -120,7 +124,7 @@ export default function CollectionItem({
           >
             <VideoFileIcon sx={{ fontSize: 56 }} />
           </Box>
-        ) : isPdf ? (
+        ) : shouldShowPdfIcon ? (
           <Box
             sx={{
               width: "100%",
@@ -133,12 +137,13 @@ export default function CollectionItem({
           >
             <PictureAsPdfIcon sx={{ fontSize: 56 }} />
           </Box>
-        ) : (
+        ) : supportsThumbnail ? (
           <Box
             className="collection-item-image"
             component="img"
             src={resolvedImageUrl ?? undefined}
             alt={alt}
+            onError={() => setPreviewError(true)}
             sx={{
               width: "100%",
               height: "100%",
@@ -147,6 +152,8 @@ export default function CollectionItem({
               transition: "transform 0.35s ease",
             }}
           />
+        ) : (
+          <PictureAsPdfIcon sx={{ fontSize: 56 }} />
         )}
       </Box>
     </Box>

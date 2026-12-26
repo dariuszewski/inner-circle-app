@@ -1,8 +1,8 @@
 // Selects jsdom so this test has browser APIs such as document and HTMLElement.
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import CollectionItem from "@/components/collection/CollectionItem";
 import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
@@ -11,6 +11,8 @@ import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
 vi.mock("@/hooks/useProtectedMedia", () => ({
   useProtectedMediaState: vi.fn(),
 }));
+
+afterEach(cleanup);
 
 // Verifies that an available image can be opened when the user clicks it.
 test("renders a loaded image and handles clicks", () => {
@@ -46,4 +48,44 @@ test("renders a loaded image and handles clicks", () => {
 
   // Verifies that clicking the component calls the supplied handler once.
   expect(onClick).toHaveBeenCalledOnce();
+});
+
+test("renders a PDF thumbnail when one is available", () => {
+  vi.mocked(useProtectedMediaState).mockReturnValue({
+    url: "blob:protected-pdf-thumbnail",
+    isLoading: false,
+    hasError: false,
+  });
+
+  render(
+    <CollectionItem
+      src="/api/media/thumbnail/1/document.pdf"
+      alt="PDF preview"
+      mediaType="pdf"
+    />,
+  );
+
+  const thumbnail = screen.getByRole("img", { name: "PDF preview" });
+  expect(thumbnail.getAttribute("src")).toBe("blob:protected-pdf-thumbnail");
+});
+
+test("shows the PDF icon when the thumbnail cannot be decoded", () => {
+  vi.mocked(useProtectedMediaState).mockReturnValue({
+    url: "blob:invalid-pdf-thumbnail",
+    isLoading: false,
+    hasError: false,
+  });
+
+  render(
+    <CollectionItem
+      src="/api/media/thumbnail/1/document.pdf"
+      alt="PDF preview"
+      mediaType="pdf"
+    />,
+  );
+
+  fireEvent.error(screen.getByRole("img", { name: "PDF preview" }));
+
+  expect(screen.getByRole("button", { name: "Open PDF preview" })).toBeTruthy();
+  expect(screen.queryByRole("img", { name: "PDF preview" })).toBeNull();
 });

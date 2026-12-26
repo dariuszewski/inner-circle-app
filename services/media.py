@@ -130,7 +130,7 @@ async def delete_media_item(
             Bucket=settings.storage_bucket_collections,
             Key=f"{media.collection_id}/{media.file_path}",
         )
-        if media.media_type == MediaType.IMAGE:
+        if media.media_type in (MediaType.IMAGE, MediaType.PDF):
             await s3.delete_object(
                 Bucket=settings.storage_bucket_thumbnails,
                 Key=f"{media.collection_id}/{media.file_path}",
