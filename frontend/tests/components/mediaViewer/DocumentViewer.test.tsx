@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import DocumentViewer from "@/components/mediaViewer/DocumentViewer";
@@ -101,26 +101,4 @@ test("renders PDFs with PDF.js instead of a native iframe", async () => {
     name: "Previous PDF page",
   }) as HTMLButtonElement;
   expect(previousButton.disabled).toBe(true);
-});
-
-test("supports two-finger zoom inside the PDF viewer", async () => {
-  render(<DocumentViewer media={media} />);
-  await screen.findByRole("img", { name: "PDF page 1" });
-
-  const documentArea = screen.getByLabelText("PDF document");
-  fireEvent.touchStart(documentArea, {
-    touches: [
-      { clientX: 100, clientY: 100 },
-      { clientX: 200, clientY: 100 },
-    ],
-  });
-  fireEvent.touchMove(documentArea, {
-    touches: [
-      { clientX: 50, clientY: 100 },
-      { clientX: 250, clientY: 100 },
-    ],
-  });
-  fireEvent.touchEnd(documentArea, { touches: [] });
-
-  expect(screen.getByText(/200%/)).toBeTruthy();
 });

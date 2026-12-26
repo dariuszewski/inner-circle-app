@@ -7,7 +7,7 @@ import Typography from "@mui/material/Typography";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { type TouchEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
 import type { MediaRetrieve } from "@/types/collectionResponse";
@@ -22,15 +22,9 @@ type PdfPageProps = {
   page: PDFPageProxy;
   availableWidth: number;
   availableHeight: number;
-  zoom: number;
 };
 
-function PdfPage({
-  page,
-  availableWidth,
-  availableHeight,
-  zoom,
-}: PdfPageProps) {
+function PdfPage({ page, availableWidth, availableHeight }: PdfPageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [renderError, setRenderError] = useState(false);
 
@@ -39,12 +33,11 @@ function PdfPage({
     if (!canvas || availableWidth <= 0 || availableHeight <= 0) return;
 
     const baseViewport = page.getViewport({ scale: 1 });
-    const displayScale =
-      Math.min(
-        availableWidth / baseViewport.width,
-        availableHeight / baseViewport.height,
-        1.5,
-      ) * zoom;
+    const displayScale = Math.min(
+      availableWidth / baseViewport.width,
+      availableHeight / baseViewport.height,
+      1.5,
+    );
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     const viewport = page.getViewport({ scale: displayScale * pixelRatio });
 
@@ -66,7 +59,7 @@ function PdfPage({
       active = false;
       renderTask.cancel();
     };
-  }, [availableHeight, availableWidth, page, zoom]);
+  }, [availableHeight, availableWidth, page]);
 
   if (renderError) {
     return (
@@ -101,14 +94,11 @@ function DocumentViewer({ media }: DocumentViewerProps) {
   } = useProtectedMediaState(media.media_url);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const pageElementsRef = useRef(new Map<number, HTMLDivElement>());
-  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
-  const pinchWasActiveRef = useRef(false);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [pages, setPages] = useState<PDFPageProxy[]>([]);
   const [pageNumber, setPageNumber] = useState(1);
   const [availableWidth, setAvailableWidth] = useState(0);
   const [availableHeight, setAvailableHeight] = useState(0);
-  const [zoom, setZoom] = useState(1);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
@@ -202,50 +192,6 @@ function DocumentViewer({ media }: DocumentViewerProps) {
     });
   }
 
-  function getTouchDistance(event: TouchEvent) {
-    const first = event.touches[0];
-    const second = event.touches[1];
-    return Math.hypot(
-      second.clientX - first.clientX,
-      second.clientY - first.clientY,
-    );
-  }
-
-  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
-    if (event.touches.length < 2) {
-      pinchWasActiveRef.current = false;
-      return;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-    pinchWasActiveRef.current = true;
-    pinchRef.current = {
-      distance: getTouchDistance(event),
-      zoom,
-    };
-  }
-
-  function handleTouchMove(event: TouchEvent<HTMLDivElement>) {
-    const pinch = pinchRef.current;
-    if (!pinch || event.touches.length < 2) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    const nextZoom = Math.min(
-      4,
-      Math.max(1, pinch.zoom * (getTouchDistance(event) / pinch.distance)),
-    );
-    setZoom(nextZoom);
-  }
-
-  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
-    if (!pinchWasActiveRef.current) return;
-
-    event.stopPropagation();
-    pinchRef.current = null;
-  }
-
   const hasError = documentError || loadError;
   const isLoading =
     documentLoading || (!hasError && (!pdf || pages.length !== pdf.numPages));
@@ -266,10 +212,6 @@ function DocumentViewer({ media }: DocumentViewerProps) {
         ref={scrollAreaRef}
         aria-label="PDF document"
         onScroll={updateVisiblePage}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
         sx={{
           width: "100%",
           flex: 1,
@@ -277,6 +219,11 @@ function DocumentViewer({ media }: DocumentViewerProps) {
           overflow: "auto",
           touchAction: "pan-x pan-y",
           overscrollBehavior: "contain",
+          scrollbarWidth: "none",
+          msOverflowStyle: "none",
+          "&::-webkit-scrollbar": {
+            display: "none",
+          },
         }}
       >
         <Box
@@ -326,7 +273,6 @@ function DocumentViewer({ media }: DocumentViewerProps) {
                   page={page}
                   availableWidth={availableWidth}
                   availableHeight={availableHeight}
-                  zoom={zoom}
                 />
               </Box>
             ))}
@@ -356,7 +302,7 @@ function DocumentViewer({ media }: DocumentViewerProps) {
             <NavigateBeforeIcon />
           </IconButton>
           <Typography variant="body2" aria-live="polite">
-            {pageNumber} / {pdf.numPages} · {Math.round(zoom * 100)}%
+            {pageNumber} / {pdf.numPages}
           </Typography>
           <IconButton
             aria-label="Next PDF page"
