@@ -5,6 +5,19 @@ import { useAuth } from "@/providers/useAuth";
 
 const mediaCache = new Map<string, string>();
 
+export function isProtectedMediaCached(url: string, userId: number) {
+  return mediaCache.has(`${userId}:${url}`);
+}
+
+export function discardProtectedMedia(url: string) {
+  for (const [cacheKey, cachedUrl] of mediaCache) {
+    if (!cacheKey.endsWith(`:${url}`)) continue;
+
+    URL.revokeObjectURL(cachedUrl);
+    mediaCache.delete(cacheKey);
+  }
+}
+
 export function useProtectedMediaState(
   url?: string | null,
   cache: boolean = true,

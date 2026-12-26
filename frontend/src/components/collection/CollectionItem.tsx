@@ -5,7 +5,10 @@ import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import { useState } from "react";
 
-import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
+import {
+  discardProtectedMedia,
+  useProtectedMediaState,
+} from "@/hooks/useProtectedMedia";
 
 type CollectionItemProps = {
   src: string | null;
@@ -143,7 +146,12 @@ export default function CollectionItem({
             component="img"
             src={resolvedImageUrl ?? undefined}
             alt={alt}
-            onError={() => setPreviewError(true)}
+            onError={() => {
+              setPreviewError(true);
+              if (isPdf && src) {
+                discardProtectedMedia(src);
+              }
+            }}
             sx={{
               width: "100%",
               height: "100%",

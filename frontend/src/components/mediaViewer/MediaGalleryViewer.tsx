@@ -9,7 +9,7 @@ import {
   deleteMediaReaction,
 } from "@/api/media";
 import { useMediaDetails } from "@/hooks/useMediaDetails";
-import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
+import { isProtectedMediaCached } from "@/hooks/useProtectedMedia";
 import { useAuth } from "@/providers/useAuth";
 import type { MediaRetrieve, ReactionType } from "@/types/collectionResponse";
 
@@ -45,12 +45,6 @@ export default function MediaGalleryViewer({
     activeIndex !== null && activeIndex >= 0 && activeIndex < media.length;
   const selectedMedia =
     isOpen && activeIndex !== null ? media[activeIndex] : null;
-  const { url: selectedPdfThumbnail, isLoading: thumbnailLoading } =
-    useProtectedMediaState(
-      selectedMedia?.media_type === "pdf"
-        ? selectedMedia.thumbnail_url
-        : undefined,
-    );
   const [detailsVersion, setDetailsVersion] = useState(0);
   const {
     data: details,
@@ -68,8 +62,9 @@ export default function MediaGalleryViewer({
     isModerator &&
     (selectedMedia.media_type === "image" ||
       (selectedMedia.media_type === "pdf" &&
-        !thumbnailLoading &&
-        selectedPdfThumbnail !== null));
+        auth.user !== null &&
+        auth.user !== undefined &&
+        isProtectedMediaCached(selectedMedia.thumbnail_url, auth.user.id)));
   const currentDetails =
     isOpen && details?.id === selectedMedia?.id ? details : null;
   const currentReaction = currentDetails?.reactions.find(

@@ -10,6 +10,7 @@ import { useProtectedMediaState } from "@/hooks/useProtectedMedia";
 // Replaces the media hook with a mock, avoiding authentication and network work.
 vi.mock("@/hooks/useProtectedMedia", () => ({
   useProtectedMediaState: vi.fn(),
+  discardProtectedMedia: vi.fn(),
 }));
 
 afterEach(cleanup);
