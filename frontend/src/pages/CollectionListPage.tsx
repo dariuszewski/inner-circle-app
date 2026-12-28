@@ -215,7 +215,8 @@ export default function CollectionListPage() {
               title={collection.name}
               body={collection.description}
               imageSrc={
-                collection.cover_image?.media_type === "pdf"
+                collection.cover_image?.media_type === "pdf" ||
+                collection.cover_image?.media_type === "video"
                   ? collection.cover_image.thumbnail_url
                   : collection.cover_image?.media_url
               }

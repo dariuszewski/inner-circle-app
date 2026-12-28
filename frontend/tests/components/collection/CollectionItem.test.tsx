@@ -49,6 +49,7 @@ test("renders a loaded image and handles clicks", () => {
 
   // Verifies that clicking the component calls the supplied handler once.
   expect(onClick).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Image media")).toBeTruthy();
 });
 
 test("renders a PDF thumbnail when one is available", () => {
@@ -68,6 +69,7 @@ test("renders a PDF thumbnail when one is available", () => {
 
   const thumbnail = screen.getByRole("img", { name: "PDF preview" });
   expect(thumbnail.getAttribute("src")).toBe("blob:protected-pdf-thumbnail");
+  expect(screen.getByLabelText("PDF media")).toBeTruthy();
 });
 
 test("shows the PDF icon when the thumbnail cannot be decoded", () => {
@@ -89,4 +91,49 @@ test("shows the PDF icon when the thumbnail cannot be decoded", () => {
 
   expect(screen.getByRole("button", { name: "Open PDF preview" })).toBeTruthy();
   expect(screen.queryByRole("img", { name: "PDF preview" })).toBeNull();
+  expect(screen.queryByLabelText("PDF media")).toBeNull();
+});
+
+test("renders a video thumbnail when one is available", () => {
+  vi.mocked(useProtectedMediaState).mockReturnValue({
+    url: "blob:protected-video-thumbnail",
+    isLoading: false,
+    hasError: false,
+  });
+
+  render(
+    <CollectionItem
+      src="/api/media/thumbnail/1/video.mp4"
+      alt="Video preview"
+      mediaType="video"
+    />,
+  );
+
+  const thumbnail = screen.getByRole("img", { name: "Video preview" });
+  expect(thumbnail.getAttribute("src")).toBe("blob:protected-video-thumbnail");
+  expect(screen.getByLabelText("Video media")).toBeTruthy();
+});
+
+test("shows the video icon when the thumbnail cannot be decoded", () => {
+  vi.mocked(useProtectedMediaState).mockReturnValue({
+    url: "blob:invalid-video-thumbnail",
+    isLoading: false,
+    hasError: false,
+  });
+
+  render(
+    <CollectionItem
+      src="/api/media/thumbnail/1/video.mp4"
+      alt="Video preview"
+      mediaType="video"
+    />,
+  );
+
+  fireEvent.error(screen.getByRole("img", { name: "Video preview" }));
+
+  expect(
+    screen.getByRole("button", { name: "Open Video preview" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("img", { name: "Video preview" })).toBeNull();
+  expect(screen.queryByLabelText("Video media")).toBeNull();
 });

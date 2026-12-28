@@ -1,4 +1,5 @@
 import BrokenImageIcon from "@mui/icons-material/BrokenImage";
+import ImageIcon from "@mui/icons-material/Image";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import VideoFileIcon from "@mui/icons-material/VideoFile";
 import Box from "@mui/material/Box";
@@ -18,6 +19,42 @@ type CollectionItemProps = {
   onClick?: () => void;
 };
 
+function MediaTypeBadge({
+  isVideo,
+  isPdf,
+}: {
+  isVideo: boolean;
+  isPdf: boolean;
+}) {
+  return (
+    <Box
+      aria-label={isVideo ? "Video media" : isPdf ? "PDF media" : "Image media"}
+      sx={{
+        position: "absolute",
+        right: 8,
+        bottom: 8,
+        zIndex: 1,
+        width: 28,
+        height: 28,
+        borderRadius: "50%",
+        display: "grid",
+        placeItems: "center",
+        color: "common.white",
+        bgcolor: "rgba(15, 23, 42, 0.78)",
+        pointerEvents: "none",
+      }}
+    >
+      {isVideo ? (
+        <VideoFileIcon sx={{ fontSize: 16 }} />
+      ) : isPdf ? (
+        <PictureAsPdfIcon sx={{ fontSize: 16 }} />
+      ) : (
+        <ImageIcon sx={{ fontSize: 16 }} />
+      )}
+    </Box>
+  );
+}
+
 export default function CollectionItem({
   src,
   fallbackSrc,
@@ -28,7 +65,7 @@ export default function CollectionItem({
   const isVideo = mediaType === "video";
   const isPdf = mediaType === "pdf";
   const isImage = !isVideo && !isPdf;
-  const supportsThumbnail = isImage || isPdf;
+  const supportsThumbnail = isImage || isPdf || isVideo;
   const [previewError, setPreviewError] = useState(false);
   const { url: imageUrl, hasError } = useProtectedMediaState(
     supportsThumbnail ? src : undefined,
@@ -39,6 +76,7 @@ export default function CollectionItem({
   const resolvedImageUrl = imageUrl ?? fallbackUrl;
   const failed = shouldUseFallback && (!fallbackSrc || fallbackHasError);
   const shouldShowPdfIcon = isPdf && (!src || hasError || previewError);
+  const shouldShowVideoIcon = isVideo && (!src || hasError || previewError);
 
   if (isImage && failed) {
     return (
@@ -61,16 +99,23 @@ export default function CollectionItem({
 
   if (supportsThumbnail && !resolvedImageUrl && !shouldShowPdfIcon) {
     return (
-      <Skeleton
-        variant="rounded"
-        aria-label="Loading media"
+      <Box
         sx={{
           aspectRatio: "3 / 4",
-          width: "100%",
-          height: "auto",
+          position: "relative",
           borderRadius: 2,
         }}
-      />
+      >
+        <Skeleton
+          variant="rounded"
+          aria-label="Loading media"
+          sx={{
+            width: "100%",
+            height: "100%",
+            borderRadius: 2,
+          }}
+        />
+      </Box>
     );
   }
 
@@ -114,7 +159,10 @@ export default function CollectionItem({
           },
         }}
       >
-        {isVideo ? (
+        {!shouldShowPdfIcon && !shouldShowVideoIcon && (
+          <MediaTypeBadge isVideo={isVideo} isPdf={isPdf} />
+        )}
+        {shouldShowVideoIcon ? (
           <Box
             sx={{
               width: "100%",
@@ -148,7 +196,7 @@ export default function CollectionItem({
             alt={alt}
             onError={() => {
               setPreviewError(true);
-              if (isPdf && src) {
+              if ((isPdf || isVideo) && src) {
                 discardProtectedMedia(src);
               }
             }}

@@ -99,7 +99,8 @@ export default function MediaGalleryActions({
         <DialogTitle>Set as cover image?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            This picture will replace the current cover image of the collection.
+            This thumbnail will replace the current cover image of the
+            collection.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

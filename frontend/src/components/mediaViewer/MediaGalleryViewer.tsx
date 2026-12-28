@@ -60,11 +60,9 @@ export default function MediaGalleryViewer({
   const canSetCover =
     selectedMedia !== null &&
     isModerator &&
-    (selectedMedia.media_type === "image" ||
-      (selectedMedia.media_type === "pdf" &&
-        auth.user !== null &&
-        auth.user !== undefined &&
-        isProtectedMediaCached(selectedMedia.thumbnail_url, auth.user.id)));
+    auth.user !== null &&
+    auth.user !== undefined &&
+    isProtectedMediaCached(selectedMedia.thumbnail_url, auth.user.id);
   const currentDetails =
     isOpen && details?.id === selectedMedia?.id ? details : null;
   const currentReaction = currentDetails?.reactions.find(

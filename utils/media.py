@@ -3,6 +3,7 @@ from io import BytesIO
 from pathlib import Path
 from threading import Lock
 
+import av
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image
@@ -43,6 +44,8 @@ async def make_thumbnail(file: UploadFile) -> UploadFile:
         return await make_image_thumbnail(file)
     elif media_type == MediaType.PDF:
         return await make_pdf_thumbnail(file)
+    elif media_type == MediaType.VIDEO:
+        return await make_video_thumbnail(file)
     raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
 
 
@@ -120,6 +123,43 @@ async def make_pdf_thumbnail(file: UploadFile) -> UploadFile:
     return UploadFile(
         file=buffer,
         filename=f"{Path(file.filename or 'document').stem}.webp",
+        size=buffer.getbuffer().nbytes,
+        headers=Headers({"content-type": "image/webp"}),
+    )
+
+
+async def make_video_thumbnail(file: UploadFile) -> UploadFile:
+    media_type = await get_media_type(file.content_type)
+
+    if media_type != MediaType.VIDEO:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
+
+    await file.seek(0)
+    with av.open(file.file, mode="r") as container:
+        frame = next(container.decode(video=0), None)
+        if frame is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Unable to extract video frame",
+            )
+
+        image = frame.to_image()
+        image.thumbnail((256, 256))
+
+        buffer = BytesIO()
+        image.save(
+            buffer,
+            format="WEBP",
+            quality=75,
+            method=6,
+        )
+
+    buffer.seek(0)
+
+    await file.seek(0)
+    return UploadFile(
+        filename=f"{Path(file.filename or 'video').stem}.webp",
+        file=buffer,
         size=buffer.getbuffer().nbytes,
         headers=Headers({"content-type": "image/webp"}),
     )
