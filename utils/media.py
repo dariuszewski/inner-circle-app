@@ -79,6 +79,12 @@ async def make_image_thumbnail(file: UploadFile) -> UploadFile:
 pdfium_lock = Lock()
 
 
+def orient_video_thumbnail(image: Image.Image, rotation: float) -> Image.Image:
+    if not rotation:
+        return image
+    return image.rotate(rotation, expand=True)
+
+
 async def make_pdf_thumbnail(file: UploadFile) -> UploadFile:
     media_type = await get_media_type(file.content_type)
 
@@ -143,7 +149,7 @@ async def make_video_thumbnail(file: UploadFile) -> UploadFile:
                 detail="Unable to extract video frame",
             )
 
-        image = frame.to_image()
+        image = orient_video_thumbnail(frame.to_image(), frame.rotation)
         image.thumbnail((256, 256))
 
         buffer = BytesIO()

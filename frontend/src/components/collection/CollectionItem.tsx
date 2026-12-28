@@ -97,7 +97,12 @@ export default function CollectionItem({
     );
   }
 
-  if (supportsThumbnail && !resolvedImageUrl && !shouldShowPdfIcon) {
+  if (
+    supportsThumbnail &&
+    !resolvedImageUrl &&
+    !shouldShowPdfIcon &&
+    !shouldShowVideoIcon
+  ) {
     return (
       <Box
         sx={{

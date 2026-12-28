@@ -137,3 +137,26 @@ test("shows the video icon when the thumbnail cannot be decoded", () => {
   expect(screen.queryByRole("img", { name: "Video preview" })).toBeNull();
   expect(screen.queryByLabelText("Video media")).toBeNull();
 });
+
+test("shows the video placeholder when no thumbnail exists", () => {
+  vi.mocked(useProtectedMediaState).mockReturnValue({
+    url: null,
+    isLoading: false,
+    hasError: true,
+  });
+
+  render(
+    <CollectionItem
+      src="/api/media/thumbnail/1/video.mp4"
+      alt="Video preview"
+      mediaType="video"
+    />,
+  );
+
+  expect(
+    screen.getByRole("button", { name: "Open Video preview" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByLabelText("Loading media")).toBeNull();
+  expect(screen.queryByLabelText("Video media")).toBeNull();
+});
