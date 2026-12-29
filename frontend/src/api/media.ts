@@ -115,7 +115,7 @@ export async function fetchBlob(
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to load video: ${response.status}`);
+    throw new Error(`Failed to load media: ${response.status}`);
   }
   return response.blob();
 }

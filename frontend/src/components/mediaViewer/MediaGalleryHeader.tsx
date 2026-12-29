@@ -11,6 +11,7 @@ type MediaGalleryHeaderProps = {
   canDelete: boolean;
   canSetCover: boolean;
   isCurrentCover: boolean;
+  onDownload: () => void;
   onDelete: () => void;
   onSetCover: () => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ export default function MediaGalleryHeader({
   canDelete,
   canSetCover,
   isCurrentCover,
+  onDownload,
   onDelete,
   onSetCover,
   onClose,
@@ -44,17 +46,14 @@ export default function MediaGalleryHeader({
         justifyContent: "space-between",
       }}
     >
-      {canDelete || canSetCover ? (
-        <MediaGalleryActions
-          canDelete={canDelete}
-          canSetCover={canSetCover}
-          isCurrentCover={isCurrentCover}
-          onDelete={onDelete}
-          onSetCover={onSetCover}
-        />
-      ) : (
-        <Box />
-      )}
+      <MediaGalleryActions
+        canDelete={canDelete}
+        canSetCover={canSetCover}
+        isCurrentCover={isCurrentCover}
+        onDownload={onDownload}
+        onDelete={onDelete}
+        onSetCover={onSetCover}
+      />
       <Typography
         variant="body2"
         aria-live="polite"

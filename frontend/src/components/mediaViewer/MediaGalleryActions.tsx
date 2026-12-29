@@ -1,4 +1,5 @@
 import DeleteIcon from "@mui/icons-material/Delete";
+import DownloadIcon from "@mui/icons-material/Download";
 import ListIcon from "@mui/icons-material/List";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
 import Button from "@mui/material/Button";
@@ -17,6 +18,7 @@ type MediaGalleryActionsProps = {
   canDelete: boolean;
   canSetCover: boolean;
   isCurrentCover: boolean;
+  onDownload: () => void;
   onDelete: () => void;
   onSetCover: () => void;
 };
@@ -25,6 +27,7 @@ export default function MediaGalleryActions({
   canDelete,
   canSetCover,
   isCurrentCover,
+  onDownload,
   onDelete,
   onSetCover,
 }: MediaGalleryActionsProps) {
@@ -63,6 +66,17 @@ export default function MediaGalleryActions({
           },
         }}
       >
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            onDownload();
+          }}
+        >
+          <ListItemIcon sx={{ color: "inherit" }}>
+            <DownloadIcon fontSize="small" />
+          </ListItemIcon>
+          Download
+        </MenuItem>
         {canSetCover && (
           <MenuItem
             disabled={isCurrentCover}

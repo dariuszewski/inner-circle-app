@@ -7,6 +7,7 @@ import {
   createMediaReaction,
   deleteMediaComment,
   deleteMediaReaction,
+  fetchBlob,
 } from "@/api/media";
 import { useMediaDetails } from "@/hooks/useMediaDetails";
 import { isProtectedMediaCached } from "@/hooks/useProtectedMedia";
@@ -68,6 +69,31 @@ export default function MediaGalleryViewer({
   const currentReaction = currentDetails?.reactions.find(
     (reaction) => reaction.user.id === auth.user?.id,
   );
+
+  async function handleDownload() {
+    if (!selectedMedia || !auth.accessToken) {
+      setActionError("You must be signed in to download media.");
+      return;
+    }
+
+    setActionError(null);
+
+    try {
+      const blob = await fetchBlob(selectedMedia.media_url, auth.accessToken);
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = selectedMedia.file_path;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Failed to download media",
+      );
+    }
+  }
 
   async function handleReactionSelection(type: ReactionType) {
     if (!selectedMedia || !auth.accessToken || actionLoading) return;
@@ -217,6 +243,7 @@ export default function MediaGalleryViewer({
               canDelete={canDelete}
               canSetCover={canSetCover}
               isCurrentCover={selectedMedia.id === coverImageId}
+              onDownload={() => void handleDownload()}
               onDelete={() => onDelete(selectedMedia)}
               onSetCover={() => onSetCover(selectedMedia)}
               onClose={onClose}
