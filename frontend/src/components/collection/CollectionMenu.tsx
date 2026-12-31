@@ -5,6 +5,7 @@ import FilterAltIcon from "@mui/icons-material/FilterAlt";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import PersonAddAltIcon from "@mui/icons-material/PersonAddAlt";
+import SelectAllIcon from "@mui/icons-material/SelectAll";
 import Box from "@mui/material/Box";
 import Popover from "@mui/material/Popover";
 import { useState } from "react";
@@ -17,6 +18,7 @@ type CollectionMenuProps = {
   uploading: boolean;
   onEdit: () => void;
   onToggleFilters: () => void;
+  onToggleSelectionMode: () => void;
   onAddMedia: () => void;
   onInvite: () => void;
   onLeave: () => void;
@@ -35,6 +37,7 @@ export default function CollectionMenu({
   uploading,
   onEdit,
   onToggleFilters,
+  onToggleSelectionMode,
   onAddMedia,
   onInvite,
   onLeave,
@@ -93,6 +96,12 @@ export default function CollectionMenu({
             onClick={() => runAction(onToggleFilters)}
           >
             <FilterAltIcon />
+          </CustomIconButton>
+          <CustomIconButton
+            ariaLabel="select media"
+            onClick={() => runAction(onToggleSelectionMode)}
+          >
+            <SelectAllIcon />
           </CustomIconButton>
           <CustomIconButton
             ariaLabel="add media"

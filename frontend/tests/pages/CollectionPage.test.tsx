@@ -42,6 +42,8 @@ vi.mock("@/api/collection", () => ({
 // Replaces media API calls so no real request or storage operation occurs.
 vi.mock("@/api/media", () => ({
   deleteMedia: vi.fn(),
+  deleteMediaBulk: vi.fn(),
+  downloadMediaBulk: vi.fn(),
   uploadMedia: vi.fn(),
 }));
 
@@ -224,7 +226,7 @@ function renderCollectionPage() {
 // Defines the loading-state and fetch-error-state behavior in one test.
 test("renders loading and API error states", () => {
   // The hook controls the loading state; the page should not render partial data.
-  vi.mocked(useCollection).mockReturnValueOnce({
+  vi.mocked(useCollection).mockReturnValue({
     data: null,
     isLoading: true,
     error: null,
@@ -242,7 +244,7 @@ test("renders loading and API error states", () => {
   unmount();
 
   // A failed hook request is presented directly to the user.
-  vi.mocked(useCollection).mockReturnValueOnce({
+  vi.mocked(useCollection).mockReturnValue({
     data: null,
     isLoading: false,
     error: "Network unavailable",

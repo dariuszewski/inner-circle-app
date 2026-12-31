@@ -140,6 +140,11 @@ class CommentRetrieve(CommentBase):
     author: UserRetrievePublic | None
 
 
+class MediaBulkAction(BaseModel):
+    collection_id: int
+    media_ids: list[int] = Field(min_length=1)
+
+
 class MediaBase(BaseModel):
     file_path: str
     media_type: MediaType

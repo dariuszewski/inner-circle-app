@@ -27,7 +27,13 @@ from models import (
     User,
     UserCollection,
 )
-from schemas import CommentCreate, MediaRetrieve, MediaRetrieveDetailed, ReactionCreate
+from schemas import (
+    CommentCreate,
+    MediaBulkAction,
+    MediaRetrieve,
+    MediaRetrieveDetailed,
+    ReactionCreate,
+)
 from services.access import require_collection_member
 from services.exceptions import (
     CollectionAccessDeniedError,
@@ -40,7 +46,10 @@ from services.exceptions import (
     UnsupportedMediaTypeError,
 )
 from storage import get_storage
-from tasks.storage import bulk_create_and_upload_thumbnails
+from tasks.storage import (
+    bulk_create_and_upload_thumbnails,
+    bulk_delete_blobs_from_storage,
+)
 
 router = APIRouter(
     prefix="/media",
@@ -97,6 +106,29 @@ async def get_media_object(
         s3=s3,
         db=db,
         bucket=settings.storage_bucket_collections,
+    )
+
+
+@router.post("/bulk-media-object")
+async def get_bulk_media_object(
+    data: MediaBulkAction,
+    current_user: Annotated[User, Depends(get_current_user)],
+    s3: Annotated[AioBaseClient, Depends(get_storage)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Response:
+
+    archive = await media_service.bulk_prepare_download(
+        db=db,
+        s3=s3,
+        media_ids=data.media_ids,
+        current_user_id=current_user.id,
+    )
+    return Response(
+        content=archive,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="media-bulk.zip"',
+        },
     )
 
 
@@ -204,6 +236,39 @@ async def upload_media(
     response = [MediaRetrieve.model_validate(media_obj) for media_obj in media_objs]
 
     return response
+
+
+@router.delete("/bulk", status_code=status.HTTP_200_OK)
+async def delete_media_bulk(
+    data: MediaBulkAction,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, str]:
+
+    blob_names = await media_service.bulk_delete_media_and_list_blobs(
+        db=db,
+        media_ids=data.media_ids,
+        current_user_id=current_user.id,
+    )
+
+    all_media = len(set(data.media_ids))
+    deleted_media = len(blob_names)
+
+    if blob_names:
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            blob_names,
+            bucket=settings.storage_bucket_collections,
+        )
+        background_tasks.add_task(
+            bulk_delete_blobs_from_storage,
+            blob_names,
+            bucket=settings.storage_bucket_thumbnails,
+        )
+    return {
+        "detail": f"Deleted {deleted_media} out of {all_media} media items.",
+    }
 
 
 @router.delete("/{media_id}", status_code=status.HTTP_204_NO_CONTENT)

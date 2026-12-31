@@ -22,12 +22,18 @@ import {
   leaveCollection,
   updateCollection,
 } from "@/api/collection";
-import { deleteMedia, uploadMedia } from "@/api/media";
+import {
+  deleteMedia,
+  deleteMediaBulk,
+  downloadMediaBulk,
+  uploadMedia,
+} from "@/api/media";
 import CollectionItem from "@/components/collection/CollectionItem";
 import CollectionMenu from "@/components/collection/CollectionMenu";
 import EditCollectionDialog from "@/components/collection/EditCollectionDialog";
 import InviteDialog from "@/components/collection/InviteDialog";
 import MediaFilterBar from "@/components/collection/MediaFilterBar";
+import MediaSelectionToolbar from "@/components/collection/MediaSelectionToolbar";
 import MembersSummary from "@/components/collection/MembersSummary";
 import MediaGalleryViewer from "@/components/mediaViewer/MediaGalleryViewer";
 import SlidingSnackbar from "@/components/shared/SlidingSnackbar";
@@ -59,9 +65,16 @@ function CollectionPage() {
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [deletingBulkMedia, setDeletingBulkMedia] = useState(false);
+  const [downloadingBulkMedia, setDownloadingBulkMedia] = useState(false);
   const [deletingCollection, setDeletingCollection] = useState(false);
   const [keepMedia, setKeepMedia] = useState(true);
   const [filterBarOpen, setFilterBarOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedMediaIds, setSelectedMediaIds] = useState<Set<number>>(
+    new Set(),
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [snackbar, setSnackbar] = useState<{
     message: string;
@@ -143,6 +156,8 @@ function CollectionPage() {
       });
       setActiveMediaIndex(null);
       setMediaToDelete(null);
+      setSelectionMode(false);
+      setSelectedMediaIds(new Set());
       setSnackbar({
         message: "Media deleted permanently.",
         severity: "success",
@@ -264,6 +279,119 @@ function CollectionPage() {
     mediaPage * mediaPageSize,
   );
 
+  const enterSelectionMode = () => setSelectionMode(true);
+
+  const toggleMediaSelection = (mediaId: number) => {
+    setSelectedMediaIds((current) => {
+      const next = new Set(current);
+      if (next.has(mediaId)) {
+        next.delete(mediaId);
+      } else {
+        next.add(mediaId);
+      }
+      return next;
+    });
+  };
+
+  const exitSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedMediaIds(new Set());
+  };
+
+  const visibleMediaIds = visibleMedia.map((item) => item.id);
+  const allVisibleSelected =
+    visibleMediaIds.length > 0 &&
+    visibleMediaIds.every((mediaId) => selectedMediaIds.has(mediaId));
+
+  const toggleAllVisibleMedia = () => {
+    setSelectedMediaIds((current) => {
+      const next = new Set(current);
+      if (allVisibleSelected) {
+        visibleMediaIds.forEach((mediaId) => next.delete(mediaId));
+      } else {
+        visibleMediaIds.forEach((mediaId) => next.add(mediaId));
+      }
+      return next;
+    });
+  };
+
+  const handleBulkDownload = async () => {
+    if (!auth.accessToken || !collectionId || selectedMediaIds.size === 0)
+      return;
+
+    try {
+      setDownloadingBulkMedia(true);
+      const blob = await downloadMediaBulk({
+        collectionId,
+        mediaIds: Array.from(selectedMediaIds),
+        accessToken: auth.accessToken,
+      });
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = "media-bulk.zip";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+
+      setSnackbar({
+        message: "Selected media downloaded.",
+        severity: "success",
+      });
+    } catch (error) {
+      setSnackbar({
+        message:
+          error instanceof Error ? error.message : "Failed to download media.",
+        severity: "danger",
+      });
+    } finally {
+      setDownloadingBulkMedia(false);
+    }
+  };
+
+  const handleBulkDelete = () => {
+    setBulkDeleteDialogOpen(true);
+  };
+
+  const nonDeletableMediaCount = media.filter(
+    (item) =>
+      selectedMediaIds.has(item.id) &&
+      !isModerator &&
+      item.uploaded_by?.id !== auth.user?.id,
+  ).length;
+  const deletableMediaCount = selectedMediaIds.size - nonDeletableMediaCount;
+
+  const handleBulkDeleteConfirm = async () => {
+    if (!auth.accessToken || !collectionId || selectedMediaIds.size === 0) {
+      return;
+    }
+
+    try {
+      setDeletingBulkMedia(true);
+      const result = await deleteMediaBulk({
+        collectionId,
+        mediaIds: Array.from(selectedMediaIds),
+        accessToken: auth.accessToken,
+      });
+      setBulkDeleteDialogOpen(false);
+      setSelectedMediaIds(new Set());
+      setSnackbar({
+        message: result.detail,
+        severity: "success",
+      });
+      await refetch();
+    } catch (error) {
+      setSnackbar({
+        message:
+          error instanceof Error ? error.message : "Failed to delete media.",
+        severity: "danger",
+      });
+    } finally {
+      setDeletingBulkMedia(false);
+    }
+  };
+
   return (
     <Box>
       <Box
@@ -274,36 +402,52 @@ function CollectionPage() {
           mb: 0.5,
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-          }}
-        >
-          <IconButton onClick={() => navigate(-1)} aria-label="go back">
-            <ArrowBackIcon />
-          </IconButton>
+        {selectionMode ? (
+          <MediaSelectionToolbar
+            selectedCount={selectedMediaIds.size}
+            visibleMediaCount={visibleMediaIds.length}
+            allVisibleSelected={allVisibleSelected}
+            onToggleAllVisible={toggleAllVisibleMedia}
+            onDownload={handleBulkDownload}
+            onDelete={handleBulkDelete}
+            onDone={exitSelectionMode}
+            downloading={downloadingBulkMedia}
+          />
+        ) : (
+          <>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+              }}
+            >
+              <IconButton onClick={() => navigate(-1)} aria-label="go back">
+                <ArrowBackIcon />
+              </IconButton>
 
-          <Typography variant="h5" component="h1">
-            {collection?.name}
-          </Typography>
-        </Box>
+              <Typography variant="h5" component="h1">
+                {collection?.name}
+              </Typography>
+            </Box>
 
-        <CollectionMenu
-          isModerator={isModerator}
-          isOwner={isOwner}
-          uploading={uploading}
-          onEdit={() => setEditDialogOpen(true)}
-          onToggleFilters={() => setFilterBarOpen((open) => !open)}
-          onAddMedia={() => fileInputRef.current?.click()}
-          onInvite={() => setInviteDialogOpen(true)}
-          onLeave={() => {
-            setKeepMedia(true);
-            setLeaveDialogOpen(true);
-          }}
-          onDelete={() => setDeleteDialogOpen(true)}
-        />
+            <CollectionMenu
+              isModerator={isModerator}
+              isOwner={isOwner}
+              uploading={uploading}
+              onEdit={() => setEditDialogOpen(true)}
+              onToggleFilters={() => setFilterBarOpen((open) => !open)}
+              onToggleSelectionMode={enterSelectionMode}
+              onAddMedia={() => fileInputRef.current?.click()}
+              onInvite={() => setInviteDialogOpen(true)}
+              onLeave={() => {
+                setKeepMedia(true);
+                setLeaveDialogOpen(true);
+              }}
+              onDelete={() => setDeleteDialogOpen(true)}
+            />
+          </>
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -333,6 +477,20 @@ function CollectionPage() {
         </Box>
       )}
 
+      {downloadingBulkMedia && (
+        <Box
+          role="status"
+          aria-live="polite"
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            mt: 1.5,
+          }}
+        >
+          <Typography variant="body2">Preparing package...</Typography>
+        </Box>
+      )}
+
       {collection && (
         <MembersSummary
           count={collection.members_count}
@@ -347,6 +505,8 @@ function CollectionPage() {
         onChange={(next) => {
           setFilters(next);
           setMediaPage(1);
+          setSelectionMode(false);
+          setSelectedMediaIds(new Set());
         }}
         members={collection?.members ?? []}
         onHide={() => setFilterBarOpen(false)}
@@ -370,6 +530,10 @@ function CollectionPage() {
             fallbackSrc={item.media_url}
             alt={`Collection media ${item.id}`}
             mediaType={item.media_type}
+            selectionMode={selectionMode}
+            selected={selectedMediaIds.has(item.id)}
+            onEnterSelectionMode={enterSelectionMode}
+            onToggleSelected={() => toggleMediaSelection(item.id)}
             onClick={() => {
               const index = media.findIndex(
                 (mediaItem) => mediaItem.id === item.id,
@@ -394,7 +558,11 @@ function CollectionPage() {
           <Pagination
             count={mediaPageCount}
             page={mediaPage}
-            onChange={(_, value) => setMediaPage(value)}
+            onChange={(_, value) => {
+              setMediaPage(value);
+              setSelectionMode(false);
+              setSelectedMediaIds(new Set());
+            }}
             color="primary"
           />
         </Box>
@@ -479,6 +647,50 @@ function CollectionPage() {
             disabled={deletingCollection}
           >
             {deletingCollection ? "Deleting..." : "Delete permanently"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={bulkDeleteDialogOpen}
+        onClose={() => setBulkDeleteDialogOpen(false)}
+      >
+        <DialogTitle>Delete selected media?</DialogTitle>
+        <DialogContent>
+          {deletableMediaCount > 0 && (
+            <DialogContentText sx={{ color: "error.main", fontWeight: "bold" }}>
+              {deletableMediaCount} selected file
+              {deletableMediaCount === 1 ? "" : "s"} will be permanently
+              deleted.
+            </DialogContentText>
+          )}
+          {nonDeletableMediaCount > 0 && (
+            <DialogContentText
+              sx={{
+                mt: 1,
+                color: "text.secondary",
+                fontSize: "0.875rem",
+              }}
+            >
+              You don't have permission to delete {nonDeletableMediaCount}{" "}
+              remaining file{nonDeletableMediaCount === 1 ? "" : "s"}.
+            </DialogContentText>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setBulkDeleteDialogOpen(false)}
+            disabled={deletingBulkMedia}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleBulkDeleteConfirm}
+            color="error"
+            variant="contained"
+            disabled={selectedMediaIds.size === 0 || deletingBulkMedia}
+          >
+            {deletingBulkMedia ? "Deleting..." : "Delete"}
           </Button>
         </DialogActions>
       </Dialog>

@@ -14,8 +14,14 @@ def stub_thumbnail_task(monkeypatch: pytest.MonkeyPatch) -> None:
     async def ignore_thumbnails(*_args: object, **_kwargs: object) -> None:
         return None
 
+    async def ignore_bulk_delete(*_args: object, **_kwargs: object) -> None:
+        return None
+
     monkeypatch.setattr(
         media_routes, "bulk_create_and_upload_thumbnails", ignore_thumbnails
+    )
+    monkeypatch.setattr(
+        media_routes, "bulk_delete_blobs_from_storage", ignore_bulk_delete
     )
 
 
@@ -85,6 +91,54 @@ async def test_upload_and_retrieve_media(
     # Assert 400 if user tries to delete media they don't have access to
     bad_delete_response = await client.delete("/api/media/9999", headers=headers)
     assert bad_delete_response.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_bulk_delete_selected_media(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    user = await create_test_user(
+        client,
+        username="bulk_delete_user",
+        email="bulk_delete_user@example.com",
+        password="StrongPass123!",
+    )
+    token = await login_user(client, user["username"], "StrongPass123!")
+    headers = auth_header(token["access_token"])
+
+    collection_response = await client.post(
+        "/api/collections",
+        json={"name": "Bulk delete collection", "description": None},
+        headers=headers,
+    )
+    collection_id = collection_response.json()["id"]
+
+    media_response = await client.post(
+        "/api/media",
+        params={"collection_id": collection_id},
+        files=[
+            ("files", ("one.jpg", b"fake-image-one", "image/jpeg")),
+            ("files", ("two.jpg", b"fake-image-two", "image/jpeg")),
+        ],
+        headers=headers,
+    )
+    media_ids = [item["id"] for item in media_response.json()]
+
+    delete_response = await client.request(
+        "DELETE",
+        "/api/media/bulk",
+        json={
+            "collection_id": collection_id,
+            "media_ids": [*media_ids, 9999],
+        },
+        headers=headers,
+    )
+
+    assert delete_response.status_code == 200
+    assert delete_response.json() == {
+        "detail": f"Deleted {len(media_ids)} out of {len(media_ids) + 1} media items.",
+    }
 
 
 @pytest.mark.anyio

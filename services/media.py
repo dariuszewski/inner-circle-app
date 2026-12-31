@@ -1,5 +1,7 @@
 import pathlib
+from io import BytesIO
 from uuid import uuid4
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from aiobotocore.client import AioBaseClient
 from fastapi import UploadFile
@@ -7,7 +9,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from models import Comment, Media, MediaType, Reaction, UserCollection
+from models import (
+    Comment,
+    Media,
+    MediaType,
+    Reaction,
+    UserCollection,
+)
 from schemas import CommentCreate, ReactionCreate
 from services.access import (
     require_collection_member,
@@ -17,6 +25,7 @@ from services.access import (
 from services.exceptions import (
     CommentAccessDeniedError,
     FileTooLargeError,
+    MediaAccessDeniedError,
     ReactionAccessDeniedError,
     StorageLimitExceededError,
     StorageOperationError,
@@ -111,6 +120,77 @@ async def remove_reaction(
 
     await db.delete(reaction)
     await db.commit()
+
+
+async def bulk_prepare_download(
+    db: AsyncSession,
+    s3: AioBaseClient,
+    media_ids: list[int],
+    current_user_id: int,
+) -> bytes:
+
+    eligible = []
+    for media_id in media_ids:
+        try:
+            await require_media_access(
+                db=db,
+                media_id=media_id,
+                current_user_id=current_user_id,
+            )
+            eligible.append(media_id)
+        except MediaAccessDeniedError:
+            continue
+
+    query = select(Media.file_path, Media.collection_id).where(Media.id.in_(eligible))
+    result = (await db.execute(query)).all()
+    blob_names = [f"{collection_id}/{file_path}" for file_path, collection_id in result]
+
+    archive = BytesIO()
+    with ZipFile(archive, "w", ZIP_DEFLATED) as zip_file:
+        for blob_name in blob_names:
+            try:
+                response = await s3.get_object(
+                    Bucket=settings.storage_bucket_collections,
+                    Key=blob_name,
+                )
+                content = await response["Body"].read()
+                zip_file.writestr(blob_name.split("/", 1)[1], content)
+            except Exception:
+                logger.error(
+                    "Failed to include media %s in bulk download",
+                    blob_name,
+                    exc_info=True,
+                )
+
+    return archive.getvalue()
+
+
+async def bulk_delete_media_and_list_blobs(
+    db: AsyncSession,
+    media_ids: list[int],
+    current_user_id: int,
+) -> list[str]:
+
+    to_delete = []
+    for media_id in set(media_ids):
+        try:
+            item = await require_media_delete_access(
+                db=db,
+                media_id=media_id,
+                current_user_id=current_user_id,
+            )
+            to_delete.append(item)
+        except MediaAccessDeniedError:
+            continue
+
+    blob_names = [f"{media.collection_id}/{media.file_path}" for media in to_delete]
+
+    for item in to_delete:
+        await db.delete(item)
+
+    await db.commit()
+
+    return blob_names
 
 
 async def delete_media_item(

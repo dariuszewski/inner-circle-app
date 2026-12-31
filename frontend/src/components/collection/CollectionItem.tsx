@@ -3,8 +3,9 @@ import ImageIcon from "@mui/icons-material/Image";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import VideoFileIcon from "@mui/icons-material/VideoFile";
 import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
 import Skeleton from "@mui/material/Skeleton";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   discardProtectedMedia,
@@ -17,6 +18,10 @@ type CollectionItemProps = {
   alt?: string;
   mediaType?: string;
   onClick?: () => void;
+  selectionMode?: boolean;
+  selected?: boolean;
+  onEnterSelectionMode?: () => void;
+  onToggleSelected?: () => void;
 };
 
 function MediaTypeBadge({
@@ -61,7 +66,14 @@ export default function CollectionItem({
   alt = "",
   mediaType = "image",
   onClick,
+  selectionMode = false,
+  selected = false,
+  onEnterSelectionMode,
+  onToggleSelected,
 }: CollectionItemProps) {
+  const longPressTimer = useRef<number | null>(null);
+  const suppressClick = useRef(false);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const isVideo = mediaType === "video";
   const isPdf = mediaType === "pdf";
   const isImage = !isVideo && !isPdf;
@@ -77,6 +89,60 @@ export default function CollectionItem({
   const failed = shouldUseFallback && (!fallbackSrc || fallbackHasError);
   const shouldShowPdfIcon = isPdf && (!src || hasError || previewError);
   const shouldShowVideoIcon = isVideo && (!src || hasError || previewError);
+  const actionLabel = selectionMode
+    ? `${selected ? "Deselect" : "Select"} ${alt || (isVideo ? "video" : isPdf ? "PDF" : "image")}`
+    : `Open ${alt || (isVideo ? "video" : isPdf ? "PDF" : "image")}`;
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current !== null) {
+        window.clearTimeout(longPressTimer.current);
+      }
+    };
+  }, []);
+
+  const clearLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const enterSelectionMode = () => {
+    suppressClick.current = true;
+    onEnterSelectionMode?.();
+    onToggleSelected?.();
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (selectionMode || event.button !== 0) return;
+
+    pointerStart.current = { x: event.clientX, y: event.clientY };
+    clearLongPress();
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTimer.current = null;
+      enterSelectionMode();
+    }, 500);
+  };
+
+  // Cancel long-press when the pointer moves so scrolling or swiping does not enter selection mode.
+  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!pointerStart.current) return;
+
+    const distance = Math.hypot(
+      event.clientX - pointerStart.current.x,
+      event.clientY - pointerStart.current.y,
+    );
+    if (distance > 10) {
+      clearLongPress();
+      pointerStart.current = null;
+    }
+  };
+
+  const handlePointerUp = () => {
+    clearLongPress();
+    pointerStart.current = null;
+  };
 
   if (isImage && failed) {
     return (
@@ -144,8 +210,28 @@ export default function CollectionItem({
       <Box
         component="button"
         type="button"
-        aria-label={`Open ${alt || (isVideo ? "video" : isPdf ? "PDF" : "image")}`}
-        onClick={onClick}
+        aria-label={actionLabel}
+        aria-pressed={selectionMode ? selected : undefined}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          if (!selectionMode) enterSelectionMode();
+        }}
+        onDragStart={(event) => event.preventDefault()}
+        onClick={() => {
+          if (suppressClick.current) {
+            suppressClick.current = false;
+            return;
+          }
+          if (selectionMode) {
+            onToggleSelected?.();
+          } else {
+            onClick?.();
+          }
+        }}
         sx={{
           position: "absolute",
           inset: 0,
@@ -157,6 +243,9 @@ export default function CollectionItem({
           textAlign: "inherit",
           bgcolor: "transparent",
           cursor: "pointer",
+          touchAction: "pan-y",
+          WebkitTouchCallout: "none",
+          userSelect: "none",
           "&:focus-visible": {
             outline: "2px solid",
             outlineColor: "primary.main",
@@ -164,6 +253,33 @@ export default function CollectionItem({
           },
         }}
       >
+        {selectionMode && (
+          <Checkbox
+            checked={selected}
+            disableRipple
+            tabIndex={-1}
+            aria-hidden="true"
+            sx={{
+              position: "absolute",
+              left: 6,
+              top: 6,
+              zIndex: 2,
+              width: 28,
+              height: 28,
+              p: 0,
+              borderRadius: "50%",
+              color: "common.white",
+              bgcolor: "rgba(15, 23, 42, 0.72)",
+              "&.Mui-checked": {
+                color: "primary.main",
+                bgcolor: "common.white",
+              },
+              "& .MuiSvgIcon-root": {
+                fontSize: 16,
+              },
+            }}
+          />
+        )}
         {!shouldShowPdfIcon && !shouldShowVideoIcon && (
           <MediaTypeBadge isVideo={isVideo} isPdf={isPdf} />
         )}

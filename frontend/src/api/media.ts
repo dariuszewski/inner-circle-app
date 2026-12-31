@@ -102,6 +102,51 @@ export async function deleteMedia({
   await api.delete(`/api/media/${mediaId}`, { token: accessToken });
 }
 
+export async function deleteMediaBulk({
+  collectionId,
+  mediaIds,
+  accessToken,
+}: {
+  collectionId: string | number;
+  mediaIds: number[];
+  accessToken: string;
+}) {
+  return api.delete<{
+    detail: string;
+  }>("/api/media/bulk", {
+    token: accessToken,
+    body: { collection_id: Number(collectionId), media_ids: mediaIds },
+  });
+}
+
+export async function downloadMediaBulk({
+  collectionId,
+  mediaIds,
+  accessToken,
+}: {
+  collectionId: string | number;
+  mediaIds: number[];
+  accessToken: string;
+}) {
+  const response = await fetch("/api/media/bulk-media-object", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      collection_id: Number(collectionId),
+      media_ids: mediaIds,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to download selected media.");
+  }
+
+  return response.blob();
+}
+
 export async function fetchBlob(
   url: string,
   accessToken: string,
