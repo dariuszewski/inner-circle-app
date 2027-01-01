@@ -18,11 +18,13 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import EmailStr
+from slowapi.errors import RateLimitExceeded
 
 from config import settings
 from database import AsyncSessionLocal, engine
 from dependencies.auth import get_current_user
 from models import Base, UserRole
+from rate_limiting import limiter, rate_limit_exceeded_handler
 from routes.collections import router as collection_router
 from routes.health import router as health_router
 from routes.media import router as media_router
@@ -62,6 +64,8 @@ app = FastAPI(
     version=settings.app_version,
     description=settings.app_description,
 )
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.include_router(user_router, prefix="/api")
 app.include_router(collection_router, prefix="/api")
 app.include_router(media_router, prefix="/api")
@@ -111,7 +115,9 @@ async def get_upload_limit() -> dict[str, int]:
 
 
 @app.post("/api/email_test")
+@limiter.limit("5/hour")
 async def email_test(
+    request: Request,
     email: Annotated[EmailStr, Body()],
     username: Annotated[str, Body(min_length=1, max_length=80)],
     note: Annotated[str, Body(min_length=1, max_length=500)],

@@ -21,6 +21,7 @@ dependencies = [
     "pyjwt>=2.13.0",
     "pypdfium2>=5.16.1",
     "python-multipart>=0.0.32",
+    "slowapi>=0.1.10",
     "sqlalchemy>=2.0.51",
 ]
 

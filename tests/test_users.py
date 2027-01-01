@@ -17,6 +17,7 @@ from models import (
     VerificationToken,
     VerificationTokenPurpose,
 )
+from rate_limiting import limiter
 from routes import users as user_routes
 from tests.conftest import (
     auth_header,
@@ -27,6 +28,31 @@ from tests.conftest import (
     login_user,
 )
 from utils.auth import get_password_hash, hash_token
+
+
+@pytest.mark.anyio
+async def test_login_rate_limit(client: AsyncClient) -> None:
+    limiter.enabled = True
+    limiter.reset()
+    try:
+        for _ in range(5):
+            response = await client.post(
+                "/api/users/token",
+                data={"username": "nobody", "password": "wrong"},
+            )
+            assert response.status_code == 401
+
+        limited = await client.post(
+            "/api/users/token",
+            data={"username": "nobody", "password": "wrong"},
+        )
+        assert limited.status_code == 429
+        assert limited.json()["detail"] == (
+            "Too many requests. Please try again later."
+        )
+    finally:
+        limiter.reset()
+        limiter.enabled = False
 
 
 @pytest.mark.anyio

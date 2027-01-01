@@ -13,6 +13,7 @@ from fastapi import (
     HTTPException,
     Path,
     Query,
+    Request,
     Response,
     UploadFile,
     status,
@@ -33,6 +34,7 @@ from models import (
     UserRole,
     VerificationTokenPurpose,
 )
+from rate_limiting import limiter
 from schemas import (
     LogoutRequest,
     PaginatedResponse,
@@ -219,7 +221,9 @@ async def get_profile_image(
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/hour")
 async def create_user(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     user_create: Annotated[UserCreate, Body()],
@@ -252,7 +256,9 @@ async def create_user(
 
 
 @router.patch("/elevate-demo")
+@limiter.limit("5/hour")
 async def register_demo_user_as_regular(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
@@ -286,7 +292,9 @@ async def register_demo_user_as_regular(
 
 
 @router.patch("/update")
+@limiter.limit("30/hour")
 async def update_user(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     s3: Annotated[AioBaseClient, Depends(get_storage)],
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_active_user)],
@@ -316,7 +324,9 @@ async def update_user(
 
 
 @router.post("/change-email")
+@limiter.limit("5/hour")
 async def change_user_email(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_active_user)],
@@ -357,7 +367,9 @@ async def change_user_email(
 
 
 @router.post("/reset-password")
+@limiter.limit("3/hour")
 async def request_password_reset(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     email: Annotated[UserUpdateEmail, Body()],
@@ -384,7 +396,9 @@ async def request_password_reset(
 
 
 @router.post("/reset-password/confirm")
+@limiter.limit("5/hour")
 async def confirm_password_reset(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     confirm: Annotated[PasswordResetConfirm, Body()],
@@ -403,7 +417,9 @@ async def confirm_password_reset(
 
 
 @router.post("/account-deletion")
+@limiter.limit("5/hour")
 async def request_account_deletion(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[UserRetrievePrivate, Depends(get_current_user)],
@@ -440,13 +456,18 @@ async def request_account_deletion(
 
 
 @router.post("/verify")
+@limiter.limit("10/hour")
 async def verify_verification_token(
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
-    request: Annotated[VerificationTokenRequest, Body()],
+    verification_request: Annotated[VerificationTokenRequest, Body()],
 ) -> dict[str, str]:
     try:
-        verification = await token_verification_service.verify_token(db, request.token)
+        verification = await token_verification_service.verify_token(
+            db,
+            verification_request.token,
+        )
     except ExpiredOrInvalidTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -491,7 +512,9 @@ async def verify_verification_token(
 
 
 @router.post("/token")
+@limiter.limit("5/minute")
 async def login_for_access_token(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> Token:
@@ -513,7 +536,9 @@ async def login_for_access_token(
 
 
 @router.post("/refresh")
+@limiter.limit("10/minute")
 async def refresh_access_token(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     refresh_request: Annotated[RefreshTokenRequest, Body()],
 ) -> Token:
