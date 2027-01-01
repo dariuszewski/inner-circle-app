@@ -70,6 +70,24 @@ export async function deleteMediaReaction({
   await api.delete(`/api/media/react/${mediaId}`, { token: accessToken });
 }
 
+type UploadLimitResponse = {
+  max_upload_size_bytes: number;
+};
+
+let uploadLimitPromise: Promise<UploadLimitResponse> | null = null;
+
+function getUploadLimit(): Promise<UploadLimitResponse> {
+  uploadLimitPromise ??= api.get<UploadLimitResponse>("/api/upload-limit");
+  return uploadLimitPromise;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.ceil(bytes / 1024)} KB`;
+  }
+  return `${Number((bytes / (1024 * 1024)).toFixed(1))} MB`;
+}
+
 export async function uploadMedia({
   collectionId,
   files,
@@ -79,6 +97,15 @@ export async function uploadMedia({
   files: File[];
   accessToken: string;
 }) {
+  const { max_upload_size_bytes } = await getUploadLimit();
+  const oversizedFile = files.find((file) => file.size > max_upload_size_bytes);
+
+  if (oversizedFile) {
+    throw new Error(
+      `${oversizedFile.name} exceeds the ${formatBytes(max_upload_size_bytes)} limit.`,
+    );
+  }
+
   const formData = new FormData();
 
   for (const file of files) {

@@ -105,6 +105,11 @@ async def read_root(
     return {"message": "Hello, World!"}
 
 
+@app.get("/api/upload-limit")
+async def get_upload_limit() -> dict[str, int]:
+    return {"max_upload_size_bytes": settings.max_upload_size_bytes}
+
+
 @app.post("/api/email_test")
 async def email_test(
     email: Annotated[EmailStr, Body()],

@@ -20,6 +20,12 @@ def test_root_endpoint(sync_client: TestClient) -> None:
     assert response.status_code == 200
 
 
+def test_upload_limit_endpoint(sync_client: TestClient) -> None:
+    response = sync_client.get("/api/upload-limit")
+    assert response.status_code == 200
+    assert response.json()["max_upload_size_bytes"] > 0
+
+
 @pytest.mark.anyio
 async def test_backend_health(client: AsyncClient) -> None:
     response = await client.get("/api/health/backend")
