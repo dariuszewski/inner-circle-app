@@ -124,7 +124,7 @@ function HomePage() {
         open={toastOpen}
         onClose={() => setToastOpen(false)}
         severity={error ? "danger" : "success"}
-        message={error ? `API error: ${error}` : "Services are up and running."}
+        message={error ?? records?.detail}
       />
     </>
   );

@@ -61,6 +61,7 @@ pretty = true
 module = [
     "aioboto3.*",
     "aiobotocore.*",
+    "botocore.*",
 ]
 ignore_missing_imports = true
 

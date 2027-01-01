@@ -24,6 +24,7 @@ from database import AsyncSessionLocal, engine
 from dependencies.auth import get_current_user
 from models import Base, UserRole
 from routes.collections import router as collection_router
+from routes.health import router as health_router
 from routes.media import router as media_router
 from routes.users import router as user_router
 from schemas import UserRetrievePrivate
@@ -64,6 +65,7 @@ app = FastAPI(
 app.include_router(user_router, prefix="/api")
 app.include_router(collection_router, prefix="/api")
 app.include_router(media_router, prefix="/api")
+app.include_router(health_router, prefix="/api")
 
 app.add_middleware(
     CORSMiddleware,

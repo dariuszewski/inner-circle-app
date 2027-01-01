@@ -1,5 +1,6 @@
 export type RootResponse = {
-  records: string;
+  detail: string;
+  checks: Record<string, "ok" | "unavailable">;
 };
 
 export type RootData = {

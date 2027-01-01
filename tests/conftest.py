@@ -130,6 +130,7 @@ async def db_session(
 @pytest.fixture
 def mock_s3_client() -> AsyncMock:
     mock_client = AsyncMock()
+    mock_client.list_buckets = AsyncMock(return_value={"Buckets": []})
     mock_client.put_object = AsyncMock(return_value={})
     mock_client.delete_object = AsyncMock(return_value={})
     mock_client.delete_objects = AsyncMock(return_value={})
