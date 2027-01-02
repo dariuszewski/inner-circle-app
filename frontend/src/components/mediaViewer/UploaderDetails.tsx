@@ -2,6 +2,7 @@ import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 
+import ChatUserButton from "@/components/chat/ChatUserButton";
 import { useProtectedMedia } from "@/hooks/useProtectedMedia";
 import type { MediaRetrieve } from "@/types/collectionResponse";
 
@@ -41,6 +42,7 @@ function UploaderDetails({ media }: UploaderDetailsProps) {
           Uploaded {uploadedAt}
         </Typography>
       </Box>
+      {media.uploaded_by && <ChatUserButton user={media.uploaded_by} />}
     </Box>
   );
 }

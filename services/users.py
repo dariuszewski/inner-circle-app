@@ -23,6 +23,7 @@ from schemas import (
     UserCreate,
     UserRetrievePrivate,
 )
+from services.chat import delete_user_chat_data
 from services.collections import leave_collection_and_list_blob_names
 from services.exceptions import (
     DemoAccountRequiredError,
@@ -328,6 +329,8 @@ async def delete_user_account(
     user: User,
     db: AsyncSession,
 ) -> tuple[list[str], str | None]:
+    # Must run before leaving collections, which would detach the sender.
+    await delete_user_chat_data(db, user.id)
     collection_ids = list(
         (
             await db.scalars(

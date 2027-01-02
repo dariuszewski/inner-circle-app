@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from math import ceil
-from typing import Generic, TypeVar
+from typing import Annotated, Generic, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -8,7 +8,9 @@ from pydantic import (
     EmailStr,
     Field,
     HttpUrl,
+    StringConstraints,
     computed_field,
+    field_validator,
     model_validator,
 )
 
@@ -73,6 +75,12 @@ class PasswordResetConfirm(BaseModel):
         return self
 
 
+def _profile_image_url(blob: str | None) -> HttpUrl | None:
+    if not blob:
+        return None
+    return HttpUrl(f"{settings.base_url}/api/users/profile-image/{blob}")
+
+
 class UserRetrievePublic(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
@@ -82,13 +90,7 @@ class UserRetrievePublic(UserBase):
 
     @computed_field
     def profile_image_url(self) -> HttpUrl | None:
-        if self.profile_image:
-            base_url = settings.base_url
-            endpoint = "/api/users/profile-image"
-            blob = self.profile_image
-            return HttpUrl(f"{base_url}{endpoint}/{blob}")
-        else:
-            return None
+        return _profile_image_url(self.profile_image)
 
 
 class CollectionMember(UserRetrievePublic):
@@ -99,6 +101,48 @@ class UserRetrievePrivate(UserRetrievePublic):
     email: EmailStr
     is_verified: bool
     user_role: UserRole
+
+
+class ChatMessageCreate(BaseModel):
+    content: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+
+
+class ChatMessageRead(BaseModel):
+    id: int
+    chat_id: int
+    # Both are None for a member who has since left the group.
+    sender_id: int | None
+    sender_username: str | None
+    sender_profile_image: str | None = Field(default=None, exclude=True)
+    content: str
+    created_at: datetime
+
+    @computed_field
+    def sender_profile_image_url(self) -> HttpUrl | None:
+        return _profile_image_url(self.sender_profile_image)
+
+    @field_validator("created_at")
+    @classmethod
+    def assume_utc(cls, value: datetime) -> datetime:
+        # SQLite drops the timezone, which browsers would read as local time.
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+class ChatHistory(BaseModel):
+    messages: list[ChatMessageRead]
+    has_more: bool
+    can_send: bool
+
+
+class ChatReadUpdate(BaseModel):
+    message_id: int
+
+
+class ChatUnread(BaseModel):
+    user_ids: list[int]
+    collection_ids: list[int]
 
 
 class VerificationRequestResponse(BaseModel):

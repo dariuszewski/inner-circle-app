@@ -39,6 +39,7 @@ import MediaGalleryViewer from "@/components/mediaViewer/MediaGalleryViewer";
 import SlidingSnackbar from "@/components/shared/SlidingSnackbar";
 import { useCollection } from "@/hooks/useCollection";
 import { useAuth } from "@/providers/useAuth";
+import { groupChatPath } from "@/types/chat";
 import { defaultMediaFilters, type MediaFilters } from "@/types/mediaFilters";
 
 function CollectionPage() {
@@ -440,6 +441,7 @@ function CollectionPage() {
               onToggleSelectionMode={enterSelectionMode}
               onAddMedia={() => fileInputRef.current?.click()}
               onInvite={() => setInviteDialogOpen(true)}
+              onOpenChat={() => navigate(groupChatPath(Number(collectionId)))}
               onLeave={() => {
                 setKeepMedia(true);
                 setLeaveDialogOpen(true);

@@ -26,6 +26,10 @@ const LegalPage = lazy(() => import("./pages/LegalPage.tsx"));
 
 // collection routes loaded when needed
 const CollectionPage = lazy(() => import("./pages/CollectionPage.tsx"));
+const ChatPreviewPage = lazy(() => import("./pages/ChatPreviewPage.tsx"));
+const GroupChatPreviewPage = lazy(
+  () => import("./pages/GroupChatPreviewPage.tsx"),
+);
 
 // auth routes loaded when needed
 const CheckEmailPage = lazy(() => import("./pages/auth/CheckEmailPage.tsx"));
@@ -116,6 +120,14 @@ const router = createBrowserRouter([
       {
         path: "/collections/:collectionId",
         element: <CollectionPage />,
+      },
+      {
+        path: "/chat/:userId",
+        element: <ChatPreviewPage />,
+      },
+      {
+        path: "/chat/collection/:collectionId",
+        element: <GroupChatPreviewPage />,
       },
       {
         path: "/settings",

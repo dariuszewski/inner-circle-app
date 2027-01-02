@@ -6,6 +6,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import PersonAddAltIcon from "@mui/icons-material/PersonAddAlt";
 import SelectAllIcon from "@mui/icons-material/SelectAll";
+import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import Box from "@mui/material/Box";
 import Popover from "@mui/material/Popover";
 import { useState } from "react";
@@ -21,6 +22,7 @@ type CollectionMenuProps = {
   onToggleSelectionMode: () => void;
   onAddMedia: () => void;
   onInvite: () => void;
+  onOpenChat: () => void;
   onLeave: () => void;
   onDelete: () => void;
 };
@@ -40,6 +42,7 @@ export default function CollectionMenu({
   onToggleSelectionMode,
   onAddMedia,
   onInvite,
+  onOpenChat,
   onLeave,
   onDelete,
 }: CollectionMenuProps) {
@@ -115,6 +118,12 @@ export default function CollectionMenu({
             onClick={() => runAction(onInvite)}
           >
             <PersonAddAltIcon />
+          </CustomIconButton>
+          <CustomIconButton
+            ariaLabel="group chat"
+            onClick={() => runAction(onOpenChat)}
+          >
+            <SendOutlinedIcon />
           </CustomIconButton>
           <CustomIconButton
             ariaLabel="leave collection"

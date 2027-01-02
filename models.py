@@ -1,7 +1,15 @@
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -406,6 +414,99 @@ class Reaction(Base):
     )
     user: Mapped["User"] = relationship(
         back_populates="reactions",
+    )
+
+
+class Chat(Base):
+    """Either a one-to-one chat (direct_key) or a collection's group chat."""
+
+    __tablename__ = "chats"
+
+    __table_args__ = (
+        CheckConstraint(
+            "(collection_id IS NULL) != (direct_key IS NULL)",
+            name="ck_chats_direct_or_collection",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True,
+        autoincrement=True,
+    )
+    collection_id: Mapped[int | None] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=True,
+    )
+    # Both user ids, lowest first ("3:7"), so a pair can't get two chats.
+    direct_key: Mapped[str | None] = mapped_column(
+        String(50),
+        unique=True,
+        nullable=True,
+    )
+    last_message_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "messages.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_chats_last_message_id",
+        ),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class UserChat(Base):
+    """A user's read position. Group chat access comes from UserCollection."""
+
+    __tablename__ = "user_chats"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    chat_id: Mapped[int] = mapped_column(
+        ForeignKey("chats.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    # Unread when older than the chat's last_message_id, or NULL.
+    # Not a foreign key: the position must survive deletion of that message.
+    last_read_message_id: Mapped[int | None] = mapped_column(
+        nullable=True,
+    )
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    __table_args__ = (Index("ix_messages_chat_id_id", "chat_id", "id"),)
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True,
+        autoincrement=True,
+    )
+    chat_id: Mapped[int] = mapped_column(
+        ForeignKey("chats.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sender_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        # NULL once the sender has left the group chat's collection.
+        nullable=True,
+    )
+    content: Mapped[str] = mapped_column(
+        String(1000),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
     )
 
 

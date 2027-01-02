@@ -43,6 +43,17 @@ export async function getAllUsers(
   return users;
 }
 
+export async function getUser(
+  accessToken: string,
+  userId: number,
+  signal?: AbortSignal,
+): Promise<UserResponsePublic> {
+  return api.get<UserResponsePublic>(`/api/users/${userId}`, {
+    token: accessToken,
+    signal,
+  });
+}
+
 export async function requestAccountDeletion(
   accessToken: string,
 ): Promise<VerificationRequestResponse> {

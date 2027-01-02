@@ -8,6 +8,7 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import Typography from "@mui/material/Typography";
 
+import ChatUserButton from "@/components/chat/ChatUserButton";
 import type { CollectionMember } from "@/types/userResponse";
 
 import MemberAvatar from "./MemberAvatar";
@@ -49,6 +50,7 @@ export default function MembersDialog({
               >
                 {resolveUserRole(member)}
               </Box>
+              <ChatUserButton user={member} />
             </ListItem>
           ))}
         </List>

@@ -13,6 +13,7 @@ from models import (
 )
 from schemas import CollectionCreate, CollectionUpdate
 from services.access import require_collection_member, require_collection_moderator
+from services.chat import anonymize_group_messages
 from services.exceptions import (
     CollectionAccessDeniedError,
     CollectionMembershipChangedError,
@@ -201,6 +202,8 @@ async def leave_collection_and_list_blob_names(
 
     # Delete the user's membership from the collection
     await db.delete(user_collection)
+    if not is_orphan:
+        await anonymize_group_messages(db, collection_id, current_user_id)
     if commit:
         await db.commit()
     return blob_names
